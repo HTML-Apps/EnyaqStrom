@@ -537,13 +537,7 @@ function renderAkkuBtn() {
     const bn = pvBoschName(), keys = ['home', 'bosch'].concat(getProviders().filter(n => !pvSame(n, bn)));
     $('go-prov-n').textContent = ' · ' + keys.filter(k => pvStats(k).n > 0).length + ' von ' + keys.length;
   } catch (e) { $('go-prov-n').textContent = ''; }
-  /* Fahrtenbuch: Datum des letzten Imports, sonst Datum der letzten Fahrt */
-  try {
-    const imp = load(KEY_TRIPS_IMP, null), tr = getTrips(), last = tr.reduce((a, t) => (t.s > a ? t.s : a), '');
-    $('go-trips-n').textContent = imp && imp.at ? ' · Import ' + fmtDate(imp.at) : last ? ' · Fahrten bis ' + fmtDate(last) : ' · noch kein Import';
-  } catch (e) { $('go-trips-n').textContent = ''; }
 }          // Berichte → Akku
-$('go-trips').addEventListener('click', () => { histFilter = 'fahrten'; tripDays = 21; showView('history'); });   // Historie → Fahrten
 
 /* =====================================================================
    Ladeanbieter (Start → „Ladeanbieter“): Liste aller Anbieter aus den Einstellungen plus Stromanbieter Zuhause.

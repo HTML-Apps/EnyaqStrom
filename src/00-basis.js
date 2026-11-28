@@ -30,10 +30,27 @@ const fmt = (n, d = 1) => Number(n).toLocaleString('de-DE', { minimumFractionDig
 const eur = (n) => Number(n).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const parseNum = (s) => parseFloat(String(s).trim().replace(',', '.'));
 
+/* Lese-Zwischenspeicher: innerhalb eines Durchlaufs (bis zur nächsten Microtask) wird jeder Schlüssel nur einmal geparst –
+   ein Aufbau von Start liest sonst ~200× dieselben großen Einträge. Gibt flache Kopien zurück (sort/push auf dem Ergebnis
+   ändern den Zwischenspeicher nicht); jedes Schreiben (save, localStorage.setItem/removeItem/clear) verwirft den Eintrag. */
+let loadMemo = null;
+const loadCopy = (v) => Array.isArray(v) ? v.slice() : (v && typeof v === 'object' ? { ...v } : v);
 function load(key, fallback) {
-  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  try {
+    if (loadMemo && loadMemo.has(key)) return loadCopy(loadMemo.get(key));
+    const raw = localStorage.getItem(key); if (!raw) return fallback;
+    const v = JSON.parse(raw);
+    if (!loadMemo) { loadMemo = new Map(); queueMicrotask(() => { loadMemo = null; }); }
+    loadMemo.set(key, v); return loadCopy(v);
+  }
   catch (e) { console.error('localStorage lesen fehlgeschlagen', e); return fallback; }
 }
+try {
+  const SP = Storage.prototype, si = SP.setItem, ri = SP.removeItem, cl = SP.clear;
+  SP.setItem = function (k, v) { if (loadMemo) loadMemo.delete(k); return si.call(this, k, v); };
+  SP.removeItem = function (k) { if (loadMemo) loadMemo.delete(k); return ri.call(this, k); };
+  SP.clear = function () { loadMemo = null; return cl.call(this); };
+} catch (e) { }
 function save(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; }
   catch (e) { console.error('localStorage schreiben fehlgeschlagen', e); appNote('Speichern im Browser nicht möglich (Speicher voll oder gesperrt).'); return false; }

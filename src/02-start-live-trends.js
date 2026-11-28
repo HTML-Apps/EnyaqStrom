@@ -1,73 +1,9 @@
 /* =====================================================================
    Dashboard & Diagramme
    ===================================================================== */
-let range = 'week', chart = null;
 const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 
-/** Erzeugt die Zeiträume (Buckets) für Woche (8), Monat (12) bzw. Jahr (ab erstem Eintrag). */
-function buildBuckets(kind, readings) {
-  const now = new Date(), out = [];
-  if (kind === 'week') {
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-    for (let i = 7; i >= 0; i--) {
-      const s = new Date(monday); s.setDate(s.getDate() - 7 * i);
-      const e = new Date(s); e.setDate(e.getDate() + 7);
-      out.push({ s, e, label: s.getDate() + '.' + (s.getMonth() + 1) + '.' });
-    }
-  } else if (kind === 'month') {
-    for (let i = 11; i >= 0; i--) {
-      const s = new Date(now.getFullYear(), now.getMonth() - i, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 1);
-      out.push({ s, e, label: MONTHS[s.getMonth()] + ' ' + String(s.getFullYear()).slice(2) });
-    }
-  } else {
-    const first = readings.length ? new Date(readings[0].date).getFullYear() : now.getFullYear();
-    for (let y = first; y <= now.getFullYear(); y++) out.push({ s: new Date(y, 0, 1), e: new Date(y + 1, 0, 1), label: String(y) });
-  }
-  return out.map(b => ({ ...b, kwh: 0, cost: 0 }));
-}
 
-const RANGE_TXT = { week: 'der letzten 8 Wochen (Wochenbeginn)', month: 'der letzten 12 Monate', year: 'pro Jahr' };
-function renderChart() {
-  const readings = getReadings().filter(r => inView(r, dashPlace)), home = dashPlace === 'home';
-  const buckets = buildBuckets(range, readings);
-  readings.forEach(r => {                                  // Zuhause: Verbrauch am Zähler; Bosch/Unterwegs: eingetragene kWh – jeweils dem Zeitraum des Datums zuordnen
-    const d = new Date(r.date), b = buckets.find(b => d >= b.s && d < b.e);
-    if (b) { b.kwh += r.consumedSinceLast; b.cost += r.cost; }
-  });
-  const hasData = buckets.some(b => b.kwh > 0);
-  $('chart-empty').textContent = home || dashPlace === 'all' ? 'Noch keine Daten. Erfasse mindestens zwei Zählerstände.' : 'Noch keine Ladungen mit kWh-Angabe bei „' + PLACES[dashPlace] + '“. Trage beim Erfassen die kWh laut Säule ein.';
-  $('chart-empty').classList.toggle('hidden', hasData);
-  $('chart').parentElement.classList.toggle('hidden', !hasData);
-  $('chart-title').textContent = home ? 'Verbrauch ' + RANGE_TXT[range] : VIEWS[dashPlace] + ' · geladen ' + RANGE_TXT[range];
-
-  document.querySelectorAll('.range-btn').forEach(b => {
-    const on = b.dataset.range === range;
-    b.classList.toggle('bg-white', on); b.classList.toggle('dark:bg-slate-700', on); b.classList.toggle('shadow-sm', on);
-  });
-  if (chart) chart.destroy();
-  if (!hasData) return;
-
-  const dark = isDark();
-  const text = dark ? '#cbd5e1' : '#475569', grid = dark ? 'rgba(148,163,184,.15)' : 'rgba(100,116,139,.15)';
-  chart = new Chart($('chart'), {
-    data: {
-      labels: buckets.map(b => b.label),
-      datasets: [
-        { type: 'bar',  label: 'kWh', data: buckets.map(b => +b.kwh.toFixed(1)), backgroundColor: '#10b981', borderRadius: 6, yAxisID: 'y' },
-        { type: 'line', label: '€',   data: buckets.map(b => +b.cost.toFixed(2)), borderColor: '#0ea5e9', backgroundColor: '#0ea5e9', tension: .3, yAxisID: 'y1' }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: text } } },
-      scales: {
-        x:  { ticks: { color: text }, grid: { display: false } },
-        y:  { beginAtZero: true, title: { display: true, text: 'kWh', color: text }, ticks: { color: text }, grid: { color: grid } },
-        y1: { beginAtZero: true, position: 'right', title: { display: true, text: '€', color: text }, ticks: { color: text }, grid: { drawOnChartArea: false } }
-      }
-    }
-  });
-}
 
 /* =====================================================================
    Live-Modus (Simulation einer laufenden Ladung)
@@ -310,15 +246,13 @@ function renderEfficiency() {                            // gewichteter Durchsch
    Ladeverluste im Jahresverlauf: Zähler-kWh minus in der Batterie angekommene kWh (aus Akku-Start/-Ende x Nettokapazität).
    Pro Monat aufsummiert; Sommer = Apr–Sep, Winter = Okt–Mär. Ladungen ohne Akku-Start/-Ende fließen nicht ein.
    ===================================================================== */
-let lossChart = null;
-function renderLossChart() {
-  const rs = getReadings(), byMonth = {}, season = { summer: { chg: 0, st: 0 }, winter: { chg: 0, st: 0 } };
+function renderLossChart() {   // nur noch Kacheln (Diagramm entfernt v394)
+  const rs = getReadings(), season = { summer: { chg: 0, st: 0 }, winter: { chg: 0, st: 0 } };
   let chgAll = 0, stAll = 0, lossCost = 0, n = 0;
   rs.forEach((r, i) => {
     if (!inView(r, dashPlace)) return;
     const s = entryStats(rs, i); if (s.stored === undefined) return;       // nur Ladungen mit Start-/Ende-% und kWh
-    const d = new Date(r.date), key = d.getFullYear() + '-' + d.getMonth(), m = (byMonth[key] = byMonth[key] || { chg: 0, st: 0 });
-    m.chg += r.consumedSinceLast; m.st += s.stored;
+    const d = new Date(r.date);
     const sea = d.getMonth() >= 3 && d.getMonth() <= 8 ? season.summer : season.winter;
     sea.chg += r.consumedSinceLast; sea.st += s.stored;
     chgAll += r.consumedSinceLast; stAll += s.stored; n++;
@@ -327,36 +261,7 @@ function renderLossChart() {
   const pct = (o) => o.chg > 0 ? fmt(Math.max(0, (1 - o.st / o.chg) * 100), 1) + ' %' : '–';
   $('loss-summer').textContent = pct(season.summer); $('loss-winter').textContent = pct(season.winter);
   $('loss-cost').textContent = n ? eur(Math.max(0, lossCost)) : '–';
-  if (!$('loss-chart')) { $('loss-note').textContent = n ? 'Basis: ' + n + ' Ladungen · Kapazität je Ladung gespeichert · enthält u. a. Batterieheizung und Wandlerverluste' : ''; return; }   // Diagramm entfernt (v394)
-
-  const now = new Date(), labels = [], kwh = [], perc = [];
-  for (let k = 11; k >= 0; k--) {                                          // letzte 12 Monate
-    const d = new Date(now.getFullYear(), now.getMonth() - k, 1), m = byMonth[d.getFullYear() + '-' + d.getMonth()];
-    labels.push(MONTHS[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2));
-    kwh.push(m ? +Math.max(0, m.chg - m.st).toFixed(1) : null);
-    perc.push(m && m.chg > 0 ? +Math.max(0, (1 - m.st / m.chg) * 100).toFixed(1) : null);
-  }
-  const has = kwh.some(v => v != null);
-  $('loss-chart').parentElement.classList.toggle('hidden', !has); $('loss-empty').classList.toggle('hidden', has);
-  $('loss-empty').textContent = dashPlace === 'home' || dashPlace === 'all' ? 'Noch keine Ladungen mit Akku-Start und -Ende erfasst.' : 'Noch keine Ladungen mit kWh und Akku-Start/-Ende bei „' + PLACES[dashPlace] + '“.';
   $('loss-note').textContent = n ? 'Basis: ' + n + ' Ladungen · Kapazität je Ladung gespeichert · enthält u. a. Batterieheizung und Wandlerverluste' : '';
-  if (lossChart) lossChart.destroy();
-  if (!has) return;
-  const dark = isDark(), text = dark ? '#cbd5e1' : '#475569', grid = dark ? 'rgba(148,163,184,.15)' : 'rgba(100,116,139,.15)';
-  lossChart = new Chart($('loss-chart'), {
-    data: { labels, datasets: [
-      { type: 'bar', label: 'Verlust (kWh)', data: kwh, backgroundColor: '#f59e0b', borderRadius: 6, yAxisID: 'y' },
-      { type: 'line', label: 'Verlust (%)', data: perc, borderColor: '#0ea5e9', backgroundColor: '#0ea5e9', tension: .3, spanGaps: true, yAxisID: 'y1' }
-    ] },
-    options: {
-      responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: text } } },
-      scales: {
-        x: { ticks: { color: text }, grid: { display: false } },
-        y: { beginAtZero: true, title: { display: true, text: 'kWh', color: text }, ticks: { color: text }, grid: { color: grid } },
-        y1: { beginAtZero: true, position: 'right', title: { display: true, text: '%', color: text }, ticks: { color: text }, grid: { drawOnChartArea: false } }
-      }
-    }
-  });
 }
 
 /* =====================================================================
