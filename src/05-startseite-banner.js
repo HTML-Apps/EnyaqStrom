@@ -294,11 +294,15 @@ async function initCarousel() {
    ===================================================================== */
 const KEY_SNOOZE = 'enyaq.remSnooze';                                    // { <Erinnerungs-ID>: 'JJJJ-MM-TT' } – bis zu diesem Tag (ausschließlich) ausgeblendet
 const bannerDismissed = new Set();                                       // in dieser App-Sitzung bereits weggeklickt oder abgelaufen
-let bannerTimer = null, bannerKey = '';
+let bannerTimer = null, bannerKey = '', bannerAway = 0, bannerWait = null;
+/* Die installierte App bleibt am Handy oft tagelang im Speicher: „in dieser Sitzung weggeklickt“ galt sonst bis zum nächsten echten Neustart → nach 8 s Anzeige kam das Banner
+   beim Öffnen nie wieder. Jetzt: nach ≥ 20 Min. im Hintergrund zählt das Öffnen als neuer Start. */
+document.addEventListener('visibilitychange', () => { if (document.hidden) { bannerAway = Date.now(); clearInterval(bannerTimer); if (bannerKey) { bannerKey = ''; $('rem-banner')?.classList.add('hidden'); } } }, true);
 const getSnooze = () => { const o = load(KEY_SNOOZE, {}), t = todayYMD(), out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && o[k] > t) out[k] = o[k]; }); return out; };
-function hideBanner() { clearTimeout(bannerTimer); bannerTimer = null; bannerKey = ''; $('rem-banner')?.classList.add('hidden'); }
+function hideBanner() { clearInterval(bannerTimer); bannerTimer = null; bannerKey = ''; $('rem-banner')?.classList.add('hidden'); }
 function renderRemBanner() {
   const el = $('rem-banner'); if (!el) return;
+  if (bannerAway && !document.hidden) { if (Date.now() - bannerAway > 20 * 60e3) bannerDismissed.clear(); bannerAway = 0; }
   const onDash = !$('view-dashboard').classList.contains('hidden'), snooze = getSnooze(), list = sortedOpenReminders();
   const cand = list.find(x => x.s.level === 'over' && !bannerDismissed.has(String(x.r.id)) && !(snooze[x.r.id] > todayYMD()));
   if (!onDash || !cand) { hideBanner(); return; }
@@ -315,9 +319,17 @@ function renderRemBanner() {
   $('rb-accent').style.background = color; $('rb-icon').style.background = overdue ? 'rgba(239,68,68,.18)' : 'rgba(245,158,11,.18)'; $('rb-icon').style.color = overdue ? '#f87171' : '#fbbf24'; $('rb-bar').style.background = color;
   const key = r.id + '|' + label;
   if (key === bannerKey) return;                                          // gleicher Inhalt: Anzeige und Timer nicht neu starten
+  /* Im Hintergrund oder solange ein anderes Fenster offen ist (Wochencheck, Eis-Check, Dialog …): noch nicht zeigen – sonst lief die 8-s-Anzeige ungesehen ab und galt als weggeklickt */
+  clearTimeout(bannerWait);
+  if (document.hidden || (typeof iceMornBusy === 'function' && iceMornBusy())) { el.classList.add('hidden'); bannerWait = setTimeout(renderRemBanner, 3000); return; }
   bannerKey = key; clearTimeout(bannerTimer); el.classList.remove('hidden');
   const bar = $('rb-bar'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth; bar.style.transition = 'width 8s linear'; bar.style.width = '0%';
-  bannerTimer = setTimeout(() => { bannerDismissed.add(String(r.id)); hideBanner(); }, 8000);
+  /* 8 s sichtbar zählen nur, solange nichts darüber liegt: kommt ein anderes Fenster (z. B. Wochencheck) dazu, Banner weg und später komplett neu zeigen */
+  const t0 = Date.now(); clearInterval(bannerTimer);
+  bannerTimer = setInterval(() => {
+    if (document.hidden || (typeof iceMornBusy === 'function' && iceMornBusy())) { hideBanner(); bannerWait = setTimeout(renderRemBanner, 3000); return; }
+    if (Date.now() - t0 >= 8000) { bannerDismissed.add(String(r.id)); hideBanner(); }
+  }, 400);
 }
 function bannerAct(act) {
   const el = $('rem-banner'), id = el.dataset.id, r = remById(id); if (!r) { hideBanner(); return; }
