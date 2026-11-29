@@ -69,7 +69,7 @@ async function wxdToggle(row) {
   row.after(ex);
   const H = await wxdHourly(); if (!ex.isConnected) return;
   if (!H) { ex.innerHTML = '<p class="py-4 text-center text-[12.5px] text-slate-500 dark:text-slate-400">Stundenwerte gerade nicht abrufbar.</p>'; return; }
-  ex.innerHTML = wxdHtml(H, day, Math.max(200, ex.clientWidth - 16));
+  ex.innerHTML = wxdHtml(H, day, Math.max(200, ex.clientWidth - 20));
   const sc = row.parentElement; if (sc && sc.scrollHeight > sc.clientHeight) { const r = ex.getBoundingClientRect(), s = sc.getBoundingClientRect(); if (r.bottom > s.bottom) sc.scrollBy({ top: Math.min(r.bottom - s.bottom + 8, r.top - s.top - row.offsetHeight - 4), behavior: 'smooth' }); }
 }
 { const o = openWxoSheet; openWxoSheet = function () {
