@@ -292,7 +292,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=413">
+<link rel="stylesheet" href="/app.css?v=414">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -1500,6 +1500,7 @@
             <div class="min-w-0 col-span-2"><label for="set-cmp-car" class="text-xs text-slate-500 dark:text-slate-400">Vergleichsauto</label><input id="set-cmp-car" type="text" inputmode="text" autocomplete="off" placeholder="z. B. Škoda Karoq 1.5 TSI" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div>
             <div class="min-w-0"><label for="set-cmp-l" class="text-xs text-slate-500 dark:text-slate-400">Verbrauch l/100 km</label><input id="set-cmp-l" type="text" inputmode="decimal" autocomplete="off" placeholder="7,0" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div>
             <div class="min-w-0"><label for="set-cmp-eur" class="text-xs text-slate-500 dark:text-slate-400">Spritpreis €/l</label><input id="set-cmp-eur" type="text" inputmode="decimal" autocomplete="off" placeholder="1,75" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div>
+            <p id="set-cmp-hint" class="col-span-2 -mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-sky-50 dark:bg-sky-500/10 px-3 py-2 text-xs leading-snug text-sky-900 dark:text-sky-200"><span class="min-w-0 flex-1">ⓘ ADAC: Super E10 kostete bundesweit in den letzten 12 Monaten im Schnitt ≈ <b>2,00 €/l</b> (Monatsmittel 1,74–2,15 €); das Saarland ist meist einige Cent günstiger → etwa <b>1,95 €/l</b>. <span class="opacity-70">Stand Nov. 2026</span></span><button type="button" class="shrink-0 rounded-full bg-sky-600 px-2.5 py-1 font-semibold text-white active:scale-95" onclick="var i=document.getElementById('set-cmp-eur');i.value='1,95';i.dispatchEvent(new Event('change',{bubbles:true}))">1,95 € übernehmen</button></p>
             <div class="min-w-0 col-span-2"><label for="set-cmp-co2" class="text-xs text-slate-500 dark:text-slate-400">CO₂ deines Ladestroms g/kWh (Ökostrom = 0)</label><input id="set-cmp-co2" type="text" inputmode="numeric" autocomplete="off" placeholder="0" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div>
           </div>
           <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Der Rückblick zeigt, was dieser Benziner für dieselben Kilometer an Sprit gekostet und an CO₂ ausgestoßen hätte (2,37 kg je Liter) – verglichen mit deinen Ladekosten und deinem Strom. Zum Vergleich: deutscher Strommix etwa 360–380 g/kWh.</p>
@@ -2060,7 +2061,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=413"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=414"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
