@@ -15,7 +15,8 @@
 //      bd: Jahrestag von Kauf und Zulassung (Gerät-Merker bd, fehlt = an), einmal je Tag und Art (pushState.bdSent).
 //      win: erster Frost der Saison (Aug–Feb, Luft ≤ 0 °C zwischen jetzt und morgen 10 Uhr am Ort „Zuhause“) → Winter-Check (Gerät-Merker win, fehlt = an),
 //        einmal je Saison (pushState.winSent = Herbst-Jahr); nicht, wenn die App den Winter-Check dieser Saison schon gezeigt hat (settings.winter.s).
-//      Zustand je Konto in settings/pushState (remKm, remDay, monSent, keySent, bdSent) – ausgefallene Abende werden nachgeholt (Erinnerungen bis 7 Tage).
+//      yr: Silvester (31.12., nachgeholt bis 2.1.) „Dein Enyaq-Jahr“ mit km/kWh/€ des Jahres → /?go=jahr öffnet den Jahres-Rückblick (Gerät-Merker yr, fehlt = an, pushState.yrSent = Jahr).
+//      Zustand je Konto in settings/pushState (remKm, remDay, monSent, keySent, bdSent, yrSent) – ausgefallene Abende werden nachgeholt (Erinnerungen bis 7 Tage).
 import webpush from 'web-push';
 import { SignJWT, importPKCS8 } from 'jose';
 import { verifyUser, accountForUser, usable } from '../lib/auth.js';
@@ -88,7 +89,7 @@ async function riskFor(uid, prefs0) {
   const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=temperature_2m,dew_point_2m,cloud_cover,wind_speed_10m,precipitation&wind_speed_unit=ms&timezone=Europe%2FBerlin&forecast_days=3`);
   if (!w.ok) throw new Error('Wetter ' + w.status); return { st, r: iceEval((await w.json()).hourly, day, st) };
 }
-async function devices(uid) { const d = await fsGet(`enyaqStrom/${uid}/settings/push`); return Object.entries((d && d.devices) || {}).filter(([, v]) => v && v.sub).map(([id, v]) => ({ id, sub: JSON.parse(v.sub), ice: v.ice !== false, low: Number(v.low) > 0 ? Number(v.low) : 0, rem: v.rem === true, veh: v.veh === true, mon: v.mon === true, key: v.key !== false, bd: v.bd !== false, win: v.win !== false })); }
+async function devices(uid) { const d = await fsGet(`enyaqStrom/${uid}/settings/push`); return Object.entries((d && d.devices) || {}).filter(([, v]) => v && v.sub).map(([id, v]) => ({ id, sub: JSON.parse(v.sub), ice: v.ice !== false, low: Number(v.low) > 0 ? Number(v.low) : 0, rem: v.rem === true, veh: v.veh === true, mon: v.mon === true, key: v.key !== false, bd: v.bd !== false, win: v.win !== false, yr: v.yr !== false })); }
 
 /* ---- Fällige Erinnerungen ---- */
 async function fsList(path) {                                                   // alle Dokumente einer Sammlung → [Felder]
@@ -176,6 +177,20 @@ async function monthMessage(uid, ym) {
   return { title: MON[m - 1] + ' ist fertig', body: (ch.length ? ch.length + (ch.length === 1 ? ' Ladung · ' : ' Ladungen · ') + f(kwh, 0) + ' kWh · ' + f(eur, 2) + ' € – Monatsbericht ansehen' : 'Monatsbericht ansehen')
     + (tripHint ? '\nFahrtenbuch für ' + MON[m - 1] + ' noch aus MyŠkoda importieren' : ''), kind: 'mon', tag: 'mon-' + ym, url: '/?go=berichte' };
 }
+/* ---- Silvester: Jahresbilanz (31.12., bei Ausfall bis 2.1. nachgeholt) ---- */
+const yrOf = (today) => { const [y, m, d] = today.split('-').map(Number); return m === 12 && d === 31 ? y : m === 1 && d <= 2 ? y - 1 : null; };
+async function yearMessage(uid, y) {
+  const r = await fetch(FS + '/enyaqStrom/' + uid + ':runQuery', { method: 'POST', headers: { Authorization: 'Bearer ' + await gToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'readings' }], where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'date' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: y + '-01-01' } } },
+      { fieldFilter: { field: { fieldPath: 'date' }, op: 'LESS_THAN', value: { stringValue: (y + 1) + '-01-01' } } }] } } } }) });
+  const rs = r.ok ? (await r.json()).filter(x => x.document).map(x => Object.fromEntries(Object.entries(x.document.fields || {}).map(([k, v]) => [k, val(v)]))) : [];
+  const ch = rs.filter(x => Number(x.consumedSinceLast) > 0 || (x.place && x.place !== 'home')), kwh = ch.reduce((a, x) => a + (Number(x.consumedSinceLast) || 0), 0), eur = ch.reduce((a, x) => a + (Number(x.cost) || 0), 0);
+  const od = rs.map(x => Number(x.odometerKm)).filter(v => v > 0), km = od.length > 1 ? Math.max(...od) - Math.min(...od) : 0;
+  if (!ch.length) return null;
+  const f = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return { title: '🎆 Dein Enyaq-Jahr ' + y, body: [km > 0 ? f(km, 0) + ' km' : '', f(kwh, 0) + ' kWh', f(eur, 0) + ' €'].filter(Boolean).join(' · ') + ' – dein Jahresrückblick ist fertig.', kind: 'yr', tag: 'yr-' + y, url: '/?go=jahr&y=' + y };
+}
 /* ---- Škoda-Schlüssel läuft ab: 7 Tage vorher, am Vortag und am Ablauftag (je Stufe einmal, auch nachgeholt) ---- */
 /** Jahrestage am heutigen Tag (Berlin): Kauf (settings.purchase JJJJ-MM-TT) und Zulassung (settings.year TT.MM.JJJJ), ab dem 1. Jahr; 29.02. → 28.02. */
 function annivs(set, today) {
@@ -212,7 +227,7 @@ async function send(list, payload) {
 /** Ein Konto im Abendlauf: alle Arten getrennt, Fehler einer Art stoppen die anderen nicht. Zustand (pushState) wird am Ende in einem Schritt geschrieben. */
 async function runAccount(uid) {
   const o = { uid: uid.slice(0, 6) }, all = await devices(uid); if (!all.length) return null;
-  const today = iso(new Date()), L = (f) => all.filter(f), iceL = L(d => d.ice), remL = L(d => d.rem), lowL = L(d => d.low > 0), vehL = L(d => d.veh), monL = L(d => d.mon), keyL = L(d => d.key), bdL = L(d => d.bd), winL = L(d => d.win);
+  const today = iso(new Date()), L = (f) => all.filter(f), iceL = L(d => d.ice), remL = L(d => d.rem), lowL = L(d => d.low > 0), vehL = L(d => d.veh), monL = L(d => d.mon), keyL = L(d => d.key), bdL = L(d => d.bd), winL = L(d => d.win), yrL = L(d => d.yr);
   const [prefs, st0] = await Promise.all([fsGet(`enyaqStrom/${uid}/settings/prefs`), fsGetStrings(`enyaqStrom/${uid}/settings/pushState`).catch(() => null)]);
   const st = { ...(st0 || {}) }; let risk = null, acc = null, car = null;
   if (iceL.length) { try { const { st: is, r, why } = risk = await riskFor(uid, prefs);
@@ -254,6 +269,9 @@ async function runAccount(uid) {
       if (m < 2 || m > 4) o.sum = 'keine Saison'; else if (st.sumSent === y) o.sum = 'schon gesendet'; else if (w && w.s === y) { o.sum = 'in der App gesehen'; st.sumSent = y; }
       else { const ok = await frostFree21(uid, prefs); if (ok == null) o.sum = 'kein Ort'; else if (!ok) o.sum = 'noch Frost'; else { o.sum = await send(winL, { ...sumMessage(), tag: 'sum-' + y }); st.sumSent = y; } }
     } catch (e) { o.sumErr = String(e.message || e).slice(0, 120); } }
+  if (yrL.length) { try { const y = yrOf(today);
+      if (y && String(st.yrSent || '') !== String(y)) { const m = await yearMessage(uid, y); o.yr = m ? await send(yrL, m) : 'keine Ladungen'; st.yrSent = String(y); }
+    } catch (e) { o.yrErr = String(e.message || e).slice(0, 120); } }
   if (JSON.stringify(st) !== JSON.stringify(st0 || {})) await fsSetStrings(`enyaqStrom/${uid}/settings/pushState`, { ...st, at: new Date().toISOString() }).catch(() => { });
   return o;
 }
@@ -294,6 +312,8 @@ async function testPayload(kind, user) {
     const r = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String((set && set.year) || '').trim()), n = r ? Math.max(1, Number(today.slice(0, 4)) - +r[3]) : 3;
     return { p: { ...bdMessage({ k: 'reg', n }, set, today), tag: 'bd-test' }, real: false }; }
   if (kind === 'sum') return { p: { ...sumMessage(), tag: 'sum-test' }, real: false };
+  if (kind === 'yr') { const y = new Date().getFullYear(); let m = null; try { m = await yearMessage(user.uid, y); } catch (e) { }
+    return { p: { ...(m || { title: '🎆 Dein Enyaq-Jahr ' + y, body: '8.420 km · 1.214 kWh · 254 € – dein Jahresrückblick ist fertig.', kind: 'yr', url: '/?go=jahr&y=' + y }), tag: 'yr-test' }, real: !!m }; }
   if (kind === 'win') { let min = null; try { const pr = await fsGet(`enyaqStrom/${user.uid}/settings/prefs`); min = await frostTonight(user.uid, pr); } catch (e) { }
     return { p: { ...winMessage(min != null && min <= 0 ? min : -2), tag: 'win-test' }, real: min != null && min <= 0 }; }
   return null;
@@ -317,7 +337,7 @@ export default async function handler(req, res) {
         if (!real) c = { soc: 17, rangeKm: 62, at: new Date().toISOString() };
         return res.status(200).json({ ...(await send(list, { ...lowMessage(c, false), tag: 'low-test' })), devices: list.length, real, soc: real ? c.soc : null, plugged: real ? plugged(c) : null });
       }
-      if (['veh', 'mon', 'key', 'bd', 'win', 'sum'].includes(body.test)) {
+      if (['veh', 'mon', 'key', 'bd', 'win', 'sum', 'yr'].includes(body.test)) {
         const list = all.filter(d => d[body.test === 'sum' ? 'win' : body.test]); if (!list.length) return res.status(404).json({ error: 'no_device' });
         const t = await testPayload(body.test, user); return res.status(200).json({ ...(await send(list, t.p)), devices: list.length, real: t.real, state: t.state ?? null, expires: t.expires ?? null });
       }

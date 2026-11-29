@@ -463,8 +463,8 @@ async function fillIcePush() {
 /* Ein Gerät, zwei Arten: Eis-Warnung (ice) und fällige Erinnerungen (rem). Angemeldet, solange eins davon an ist; der Server schickt je Art nur an Geräte mit Häkchen. */
 async function pushSave() {
   const f = { ice: !!load('enyaq.icePush', false), rem: !!load('enyaq.remPush', false), low: Number(load('enyaq.lowPush', 0)) || 0,
-    veh: !!load('enyaq.vehPush', false), mon: !!load('enyaq.monPush', false), key: load('enyaq.keyPush', null) !== false, bd: load('enyaq.bdPush', null) !== false, win: load('enyaq.winPush', null) !== false };   // Schlüssel + Jahrestage + Winter-Check: fehlt = an
-  if (!f.ice && !f.rem && !f.low && !f.veh && !f.mon && load('enyaq.keyPush', null) !== true && load('enyaq.bdPush', null) !== true && load('enyaq.winPush', null) !== true) { try { await window.cloud.setPush(devId(), null); } catch (e) { } try { const s = await pushState(); if (s) await s.unsubscribe(); } catch (e) { } return; }
+    veh: !!load('enyaq.vehPush', false), mon: !!load('enyaq.monPush', false), key: load('enyaq.keyPush', null) !== false, bd: load('enyaq.bdPush', null) !== false, win: load('enyaq.winPush', null) !== false, yr: load('enyaq.yrPush', null) !== false };   // Schlüssel + Jahrestage + Winter-Check: fehlt = an
+  if (!f.ice && !f.rem && !f.low && !f.veh && !f.mon && load('enyaq.keyPush', null) !== true && load('enyaq.bdPush', null) !== true && load('enyaq.winPush', null) !== true && load('enyaq.yrPush', null) !== true) { try { await window.cloud.setPush(devId(), null); } catch (e) { } try { const s = await pushState(); if (s) await s.unsubscribe(); } catch (e) { } return; }
   if (!window.cloud?.isSignedIn()) throw new Error('Bitte zuerst bei Google anmelden.');
   const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Benachrichtigungen nicht erlaubt.');
   const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
@@ -539,7 +539,8 @@ const PX = {
   mon: { key: 'enyaq.monPush', on: '✓ Dieses Gerät meldet am Monatsanfang den Monatsbericht.' },
   key: { key: 'enyaq.keyPush', on: '✓ Dieses Gerät erinnert rechtzeitig an den Škoda-Schlüssel.', car: true, def: true },
   bd: { key: 'enyaq.bdPush', on: '✓ Dieses Gerät gratuliert an den Jahrestagen von Kauf und Zulassung.', def: true },
-  win: { key: 'enyaq.winPush', on: '✓ Dieses Gerät meldet den ersten Frost im Herbst und das Ende des Frosts im Frühjahr.', def: true }
+  win: { key: 'enyaq.winPush', on: '✓ Dieses Gerät meldet den ersten Frost im Herbst und das Ende des Frosts im Frühjahr.', def: true },
+  yr: { key: 'enyaq.yrPush', on: '✓ Dieses Gerät meldet an Silvester dein Enyaq-Jahr.', def: true }
 };
 const pxOn = (k) => { const v = load(PX[k].key, null); return PX[k].def ? v !== false : !!v; };
 const pxMsg = (k, t, bad) => { const el = $(k + '-push-msg'); if (el) { el.textContent = t || ''; el.classList.toggle('text-red-600', !!bad); el.classList.toggle('dark:text-red-400', !!bad); } };
@@ -566,7 +567,7 @@ Object.keys(PX).forEach(k => {
       else if (!r.ok) pxMsg(k, 'Fehler: ' + (j.error || r.status), true);
       else if (!j.ok) pxMsg(k, 'Nicht zugestellt – Gerät bitte neu anmelden (Schalter aus und an).', true);
       else pxMsg(k, '✓ Gesendet' + (k === 'veh' ? (j.real ? ' mit dem echten Stand' : j.state ? ' (Beispiel – dein Auto ist gerade ' + j.state + ')' : ' (Beispiel – Auto gerade nicht erreichbar)')
-        : k === 'win' ? (j.real ? ' mit der echten Frost-Prognose' : ' (Beispiel)') : k === 'mon' ? (j.real ? ' mit deinem letzten Monat' : ' (Beispiel)') : (j.expires ? ' – dein Schlüssel gilt bis ' + dd(j.expires) : ' (Beispiel – Ablaufdatum unbekannt)')) + ' – kommt gleich an.');
+        : k === 'win' ? (j.real ? ' mit der echten Frost-Prognose' : ' (Beispiel)') : k === 'mon' ? (j.real ? ' mit deinem letzten Monat' : ' (Beispiel)') : k === 'yr' ? (j.real ? ' mit deinen echten Zahlen dieses Jahres' : ' (Beispiel)') : (j.expires ? ' – dein Schlüssel gilt bis ' + dd(j.expires) : ' (Beispiel – Ablaufdatum unbekannt)')) + ' – kommt gleich an.');
     } catch (er) { pxMsg(k, (er && er.message) || 'Senden fehlgeschlagen.', true); }
     b.disabled = false;
   });

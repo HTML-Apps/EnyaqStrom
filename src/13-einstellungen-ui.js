@@ -311,6 +311,7 @@ function openDeepLink() {
   const q = new URLSearchParams(location.search), go = (q.get('go') || location.hash.replace(/^#/, '') || '').toLowerCase();
   if (go === 'fb-share') window.fbSharePending = true;
   if (go === 'winter') window.winPending = true;
+  if (go === 'jahr') window.yrPending = Number(q.get('y')) || new Date().getFullYear();   // Silvester-Push → Rückblick fürs Jahr (src/40)
   if (go === 'sommer') window.sumPending = true;                                   // Push „Frost ist vorbei“ → Sommer-Check                                   // Push „Erster Frost“ → Winter-Check öffnen (src/35)
   if (go === 'gt-ok' || go === 'gt-err') window.gtLinkResult = { ok: go === 'gt-ok', m: q.get('m') || '' };   // Rücksprung von der Google-Zustimmung (api/google.js)                // aus dem Teilen-Menü: Fahrtenbuch-Datei liegt bereit (src/18-teilen.js)
   const T = { 'laden': ['capture', () => setCapPlace('home')], 'laden-zuhause': ['capture', () => setCapPlace('home')], 'laden-bosch': ['capture', () => setCapPlace('bosch')],
