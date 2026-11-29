@@ -41,7 +41,7 @@ function iceMornDep(d) {
 const iceMornHM = (min) => String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(Math.round(min % 60)).padStart(2, '0');
 /** Ist gerade ein anderes Fenster/Pop-up offen? (Vollflächige Ebenen, die sichtbar sind) */
 function iceMornBusy() {
-  return [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].some(e => e.id !== 'icem-sheet' && !e.closest('#icem-sheet') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05);   // geschlossene Drawer liegen unsichtbar mit pointer-events: none darüber
+  return [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].some(e => e.id !== 'icem-sheet' && !e.closest('#icem-sheet') && e.getClientRects().length && e.getBoundingClientRect().width >= innerWidth * 0.6 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05);   // geschlossene Drawer liegen unsichtbar mit pointer-events: none darüber; schmale Leisten (PC: Menü fest links) zählen nicht
 }
 /** Prüfen und ggf. zeigen (force: Vorschau unabhängig von Uhrzeit/Prognose/„schon gesehen“) */
 async function iceMornCheck(force) {

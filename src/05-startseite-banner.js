@@ -300,7 +300,7 @@ let bannerTimer = null, bannerKey = '', bannerAway = 0, bannerWait = null;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bannerAway = Date.now(); clearInterval(bannerTimer); if (bannerKey) { bannerKey = ''; $('rem-banner')?.classList.add('hidden'); } } }, true);
 const getSnooze = () => { const o = load(KEY_SNOOZE, {}), t = todayYMD(), out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && o[k] > t) out[k] = o[k]; }); return out; };
 function hideBanner() { clearInterval(bannerTimer); bannerTimer = null; bannerKey = ''; $('rem-banner')?.classList.add('hidden'); }
-const remBusyWho = () => [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].filter(e => e.id !== 'icem-sheet' && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05).map(e => '#' + (e.id || e.className.split(' ')[0])).slice(0, 3).join(', ');
+const remBusyWho = () => [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].filter(e => e.id !== 'icem-sheet' && e.getClientRects().length && e.getBoundingClientRect().width >= innerWidth * 0.6 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05).map(e => '#' + (e.id || e.className.split(' ')[0])).slice(0, 3).join(', ');
 function renderRemBanner() {
   const el = $('rem-banner'); if (!el) return;
   if (bannerAway && !document.hidden) { if (Date.now() - bannerAway > 20 * 60e3) bannerDismissed.clear(); bannerAway = 0; }
