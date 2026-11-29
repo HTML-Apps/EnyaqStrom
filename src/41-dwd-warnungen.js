@@ -37,23 +37,28 @@ function dwdBadges() {
     const hit = al.filter(a => new Date(a.on) < d1 && (!a.off || new Date(a.off) > d0)).sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n);
     if (!hit.length) return; const a = hit[0], sv = DWD_SEV[a.sev] || DWD_SEV.minor, sh = dwdShort(a.ev);
     el.style.boxShadow = 'inset 0 0 0 1.5px ' + sv.c;
-    wxoBadgeBox(el).insertAdjacentHTML('beforeend', `<button type="button" data-dwdb="${esc(a.id)}" aria-label="Amtliche Warnung: ${esc(a.ev)} – Details" class="order-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none shadow-sm active:scale-95 transition ${a.sev === 'minor' ? 'text-slate-900' : 'text-white'}" style="background:${sv.c}"><span aria-hidden="true">⚠</span>${esc(sh)}${hit.length > 1 ? ' +' + (hit.length - 1) : ''}</button>`);
+    wxoBadgeBox(el).insertAdjacentHTML('beforeend', `<button type="button" data-dwdb="${el.dataset.wd}" aria-label="Amtliche Warnung: ${esc(a.ev)} – Details" class="order-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none shadow-sm active:scale-95 transition ${a.sev === 'minor' || a.sev === 'moderate' ? 'text-slate-900' : 'text-white'}" style="background:${sv.c}"><span aria-hidden="true">⚠</span>${esc(sh)}</button>`);
   });
 }
-function dwdTip(id) {
-  const a = dwdAlerts().find(x => x.id === id), el = $('wxo-ice-tip'); if (!a || !el) return; clearTimeout(wxoIceT);
-  const sv = DWD_SEV[a.sev] || DWD_SEV.minor, txt = (a.desc || '').replace(/\s+/g, ' ').trim();
-  el.innerHTML = `<p class="text-[13px] font-semibold"><span style="color:${sv.c}">⚠</span> ${esc(a.head || 'Amtliche Warnung vor ' + dwdShort(a.ev))}</p>
-    <p class="mt-0.5 text-[12px] opacity-80">DWD · ${sv.t} · ${esc(dwdWhen(a))}${dwdData && dwdData.loc ? ' · ' + esc(dwdData.loc.name) : ''}</p>
-    ${txt ? `<p class="mt-1 text-[12.5px] leading-snug">${esc(txt.length > 220 ? txt.slice(0, 217) + '…' : txt)}</p>` : ''}`;
-  el.classList.remove('hidden'); wxoIceT = setTimeout(() => el.classList.add('hidden'), 8000);
+/* Erklärung: alle Warnungen eines Tages (Badge, `key` = Datum) bzw. eine einzelne (Banner, `key` = Kennung), schwerste zuerst */
+function dwdTip(key) {
+  const el = $('wxo-ice-tip'); if (!el) return; let list;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) { const d0 = new Date(key + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5); list = dwdAlerts().filter(a => new Date(a.on) < d1 && (!a.off || new Date(a.off) > d0)); }
+  else list = dwdAlerts().filter(a => a.id === key);
+  if (!list.length) return; clearTimeout(wxoIceT);
+  list.sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n);
+  el.innerHTML = list.map((a, i) => { const sv = DWD_SEV[a.sev] || DWD_SEV.minor, txt = (a.desc || '').replace(/\s+/g, ' ').trim(), lim = list.length > 1 ? 140 : 220;
+    return `<div class="${i ? 'mt-2 border-t border-white/15 pt-2' : ''}"><p class="text-[13px] font-semibold"><span style="color:${sv.c}">⚠</span> ${esc(a.head || 'Amtliche Warnung vor ' + dwdShort(a.ev))}</p>
+    <p class="mt-0.5 text-[12px] opacity-80">DWD · ${sv.t} · ${esc(dwdWhen(a))}${!i && dwdData && dwdData.loc ? ' · ' + esc(dwdData.loc.name) : ''}</p>
+    ${txt ? `<p class="mt-1 text-[12.5px] leading-snug">${esc(txt.length > lim ? txt.slice(0, lim - 3) + '…' : txt)}</p>` : ''}</div>`; }).join('');
+  el.classList.remove('hidden'); wxoIceT = setTimeout(() => el.classList.add('hidden'), 8000 + 3000 * (list.length - 1));
 }
 $('wxo-days').addEventListener('click', (e) => { const b = e.target.closest('[data-dwdb]'); if (b) { e.stopPropagation(); dwdTip(b.dataset.dwdb); } }, true);
 { const o = wxoIceBadges; wxoIceBadges = function () { const r = o.apply(this, arguments); dwdFetch().then(dwdBadges).catch(() => { }); return r; }; }
 /* B) Banner bei neuer Warnung: einmalig, wischbar, nach 5 s weg */
 function dwdBanner(a) {
   $('dwd-banner')?.remove();
-  const sv = DWD_SEV[a.sev] || DWD_SEV.minor, sh = dwdShort(a.ev), dark = a.sev !== 'minor';
+  const sv = DWD_SEV[a.sev] || DWD_SEV.minor, sh = dwdShort(a.ev), dark = a.sev === 'severe' || a.sev === 'extreme';
   const w = document.createElement('div'); w.id = 'dwd-banner'; w.setAttribute('role', 'alert');
   w.className = 'fixed inset-x-3 z-[70] mx-auto max-w-md touch-none select-none rounded-3xl shadow-2xl transition-[transform,opacity] duration-300';
   w.style.cssText = `top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateY(-140%);opacity:0;background:linear-gradient(135deg,${sv.c},${a.sev === 'minor' ? '#a16207' : a.sev === 'moderate' ? '#7c2d12' : a.sev === 'severe' ? '#7f1d1d' : '#581c87'})`;
