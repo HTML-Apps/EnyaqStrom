@@ -64,18 +64,18 @@ async function wxdToggle(row) {
   if (open) { open.remove(); if (wxdOpen === day) { wxdOpen = null; return; } }
   wxdOpen = day; row.classList.add('wxd-on');
   const ex = document.createElement('div'); ex.dataset.wxdx = day;
-  ex.className = 'wxd-exp shrink-0 rounded-b-2xl bg-slate-100 dark:bg-[#0b1220] px-2 pb-3 pt-2.5 !border-t-0';
+  ex.className = 'wxd-exp shrink-0 rounded-b-2xl bg-slate-100 dark:bg-[#0b1220] pb-3 pt-2.5 !border-t-0';
   ex.innerHTML = '<p class="py-6 text-center text-[12.5px] text-slate-500 dark:text-slate-400">Lade Tagesverlauf …</p>';
   row.after(ex);
   const H = await wxdHourly(); if (!ex.isConnected) return;
   if (!H) { ex.innerHTML = '<p class="py-4 text-center text-[12.5px] text-slate-500 dark:text-slate-400">Stundenwerte gerade nicht abrufbar.</p>'; return; }
-  ex.innerHTML = wxdHtml(H, day, Math.max(200, ex.clientWidth - 20));
+  ex.innerHTML = wxdHtml(H, day, Math.max(200, ex.clientWidth - 16));
   const sc = row.parentElement; if (sc && sc.scrollHeight > sc.clientHeight) { const r = ex.getBoundingClientRect(), s = sc.getBoundingClientRect(); if (r.bottom > s.bottom) sc.scrollBy({ top: Math.min(r.bottom - s.bottom + 8, r.top - s.top - row.offsetHeight - 4), behavior: 'smooth' }); }
 }
 { const o = openWxoSheet; openWxoSheet = function () {
   const r = o.apply(this, arguments); wxdOpen = null; wxdIce = {};
   if (isDesk() || !wxoLast) return r;
-  const box = $('wxo-sheet-box'), list = box && box.querySelector('.divide-y'); if (!list) return r;
+  const box = $('wxo-sheet-box'), list = box && box.querySelector('.divide-y'); if (!list) return r; list.classList.add('wxd-list');
   const days = wxoLast.days; [...list.children].forEach((row, i) => { if (!days[i]) return; row.dataset.wxod = days[i].d; row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-expanded', 'false');
     row.classList.add('wxd-row', 'cursor-pointer');
     row.insertAdjacentHTML('beforeend', '<span class="wxd-chev -ml-1 shrink-0 text-slate-400 transition-transform" aria-hidden="true">›</span>'); });

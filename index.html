@@ -180,9 +180,10 @@
   #view-dashboard.live-mode #btm-card, #view-dashboard.live-mode #ltm-card, #view-dashboard.live-mode #home-card, #view-dashboard.live-mode #news-card, #view-dashboard.live-mode #sos-card { display: none; }
   #sos-card { contain: size; overflow: hidden; min-height: 248px; }   /* übernimmt die Höhe der anderen Karten, vergrößert sie nicht */
   /* Prognose 7 Tage (Handy): aufgeklappter Tag (src/42) */
-  #wxo-sheet-box .wxd-row.wxd-on { padding-left: 8px; padding-right: 8px; border-radius: 16px 16px 0 0; background: rgba(14,165,233,.08); box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8, inset 0 2px 0 #38bdf8; border-top-color: transparent; }
+  #wxo-sheet-box .wxd-list { margin-left: -10px; margin-right: -10px; padding-left: 10px; padding-right: 10px; }   /* Platz für den Rahmen (die Liste scrollt → overflow schneidet sonst ab) */
+  #wxo-sheet-box .wxd-row.wxd-on { margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px; border-radius: 16px 16px 0 0; background: rgba(14,165,233,.08); box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8, inset 0 2px 0 #38bdf8; border-top-color: transparent; }
   #wxo-sheet-box .wxd-on .wxd-chev { transform: rotate(90deg); }
-  #wxo-sheet-box .wxd-exp { margin: 0 0 8px; padding-left: 10px; padding-right: 10px; border-radius: 0 0 16px 16px; box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8, inset 0 -2px 0 #38bdf8; }
+  #wxo-sheet-box .wxd-exp { margin: 0 -8px 8px; padding-left: 8px; padding-right: 8px; border-radius: 0 0 16px 16px; box-shadow: inset 2px 0 0 #38bdf8, inset -2px 0 0 #38bdf8, inset 0 -2px 0 #38bdf8; }
   #wxo-sheet-box .wxd-exp + div { border-top-color: transparent; }
   /* Prognose 7 Tage am PC: breites Fenster mittig (src/31 pcWxoSheet) */
   #wxo-sheet.wxo-desk-ov { align-items: center; }
@@ -291,7 +292,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=412">
+<link rel="stylesheet" href="/app.css?v=413">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -2059,7 +2060,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=412"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=413"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
