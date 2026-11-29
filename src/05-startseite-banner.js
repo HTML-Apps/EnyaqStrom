@@ -300,11 +300,14 @@ let bannerTimer = null, bannerKey = '', bannerAway = 0, bannerWait = null;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bannerAway = Date.now(); clearInterval(bannerTimer); if (bannerKey) { bannerKey = ''; $('rem-banner')?.classList.add('hidden'); } } }, true);
 const getSnooze = () => { const o = load(KEY_SNOOZE, {}), t = todayYMD(), out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && o[k] > t) out[k] = o[k]; }); return out; };
 function hideBanner() { clearInterval(bannerTimer); bannerTimer = null; bannerKey = ''; $('rem-banner')?.classList.add('hidden'); }
+const remBusyWho = () => [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].filter(e => e.id !== 'icem-sheet' && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05).map(e => '#' + (e.id || e.className.split(' ')[0])).slice(0, 3).join(', ');
 function renderRemBanner() {
   const el = $('rem-banner'); if (!el) return;
   if (bannerAway && !document.hidden) { if (Date.now() - bannerAway > 20 * 60e3) bannerDismissed.clear(); bannerAway = 0; }
   const onDash = !$('view-dashboard').classList.contains('hidden'), snooze = getSnooze(), list = sortedOpenReminders();
   const cand = list.find(x => x.s.level === 'over' && !bannerDismissed.has(String(x.r.id)) && !(snooze[x.r.id] > todayYMD()));
+  const over = list.filter(x => x.s.level === 'over');
+  if (onDash || !over.length) window.remBnWhy = !over.length ? 'keine überfällige Erinnerung' : !onDash ? over.length + ' überfällig – Start nicht sichtbar' : !cand ? over.length + ' überfällig – alle weggeklickt/„Später“ (' + over.map(x => x.r.title + (snooze[x.r.id] ? ' bis ' + snooze[x.r.id] : bannerDismissed.has(String(x.r.id)) ? ' weggeklickt' : '')).join(', ') + ')' : 'zeigt „' + cand.r.title + '“';
   if (!onDash || !cand) { hideBanner(); return; }
   const { r, s } = cand, others = list.filter(x => x.r.id !== r.id && x.s.level !== 'ok');
   const overdue = (s.daysLeft != null && s.daysLeft < 0) || (s.kmLeft != null && s.kmLeft < 0);
@@ -321,7 +324,7 @@ function renderRemBanner() {
   if (key === bannerKey) return;                                          // gleicher Inhalt: Anzeige und Timer nicht neu starten
   /* Im Hintergrund oder solange ein anderes Fenster offen ist (Wochencheck, Eis-Check, Dialog …): noch nicht zeigen – sonst lief die 8-s-Anzeige ungesehen ab und galt als weggeklickt */
   clearTimeout(bannerWait);
-  if (document.hidden || (typeof iceMornBusy === 'function' && iceMornBusy())) { el.classList.add('hidden'); bannerWait = setTimeout(renderRemBanner, 3000); return; }
+  if (document.hidden || (typeof iceMornBusy === 'function' && iceMornBusy())) { window.remBnWhy += ' – wartet' + (document.hidden ? ' (Hintergrund)' : ' (verdeckt von ' + remBusyWho() + ')'); el.classList.add('hidden'); bannerWait = setTimeout(renderRemBanner, 3000); return; }
   bannerKey = key; clearTimeout(bannerTimer); el.classList.remove('hidden');
   const bar = $('rb-bar'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth; bar.style.transition = 'width 8s linear'; bar.style.width = '0%';
   /* 8 s sichtbar zählen nur, solange nichts darüber liegt: kommt ein anderes Fenster (z. B. Wochencheck) dazu, Banner weg und später komplett neu zeigen */

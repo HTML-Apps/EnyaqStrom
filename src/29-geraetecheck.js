@@ -29,6 +29,7 @@ function diagRows() {
     ['Startseite', ord(st.dash) + (st.dash && st.dash.off && st.dash.off.length ? ' · aus: ' + st.dash.off.length : '') + (st.dashStart ? ' · ★ ' + st.dashStart.replace('-card', '') : '') + ' (nur dieses Gerät' + (st.dashT ? ', gespeichert ' + new Date(st.dashT).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + ')'],
     ['Speicher', 'lokal seit ' + (Number(localStorage.getItem('enyaq.devBorn')) ? new Date(Number(localStorage.getItem('enyaq.devBorn'))).toLocaleDateString('de-DE') : '?') + ' · ' + (window.storePersist === true ? 'dauerhaft (Browser löscht nicht von selbst)' : window.storePersist === false ? 'nicht dauerhaft – Browser darf Daten löschen' : 'unbekannt')],
     ['Cloud', (window.cloud?.isSignedIn?.() ? 'angemeldet' : 'nicht angemeldet') + (ok ? ' · zuletzt abgeglichen ' + new Date(ok).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')],
+    ['Banner', 'Fälligkeiten: ' + (window.remBnWhy || 'Start noch nicht geprüft')],
     ['Browser', navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 140)]];
 }
 function renderDiag() {

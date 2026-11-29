@@ -15,7 +15,7 @@ function showView(name) {
     b.classList.toggle('text-slate-500', !active);
   });
   if (name === 'capture') { if (ENABLE_AI_SCAN) startCamera(); updateCaptureDefaults(); } else stopCamera();
-  if (name === 'dashboard') { renderDashboard(); try { renderBakBanner(); renderFrost(); renderWxo(); } catch (e) { } }
+  if (name === 'dashboard') { renderDashboard(); try { renderBakBanner(); renderFrost(); renderWxo(); } catch (e) { } try { renderRemBanner(); } catch (e) { } }
   if (name === 'report') renderReport(); else reportYM = null;           // beim Verlassen zurück auf den Standardmonat
   if (name === 'settings') { fillSettings(); try { renderBakInfo(); setSettingsSec(setSec); const nd = window.setNoDrawer; window.setNoDrawer = false; if (!nd) setTimeout(openSetDrawer, 60); } catch (e) { } } else { try { closeSetDrawer(); } catch (e) { } }
   if (name === 'costs') renderCostsView();
