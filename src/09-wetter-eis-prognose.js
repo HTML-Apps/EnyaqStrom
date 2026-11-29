@@ -553,12 +553,14 @@ dashSwipeSync();
 $('wxo-more').addEventListener('click', openWxoSheet);
 $('wxo-days').addEventListener('click', (e) => { const b = e.target.closest('[data-iceb]'); if (b) { e.stopPropagation(); wxoIceTip(b); return; } openWxoSheet(); });
 /* Eis-Badge oben rechts an den Prognose-Kacheln (ab 20 %), Farben wie in der 7-Tage-Prognose; Tipp darauf zeigt kurz die Erklärung über den Kacheln */
+/* Gemeinsamer Halter oben rechts an einer Prognose-Kachel: Eis-Badge (order-2, ganz rechts) und DWD-Warnung (order-1, links daneben, src/41) */
+function wxoBadgeBox(el) { let b = el.querySelector(':scope > [data-bdgs]'); if (!b) { el.insertAdjacentHTML('beforeend', '<span data-bdgs class="absolute -top-[7px] -right-1 z-[1] flex items-center justify-end gap-1"></span>'); b = el.querySelector(':scope > [data-bdgs]'); } return b; }
 const ICE_COL = (p) => p < 50 ? '#eab308' : p < 80 ? '#f97316' : '#ef4444', ICE_NAME = (p) => p < 50 ? 'Raureif' : p < 80 ? 'Vereist' : 'Eisschicht';
 let wxoIceMap = {}, wxoIceT = 0;
 function wxoIceBadges(ds, tok) {
   iceDays(ds).then(map => { if (tok !== wxoTok) return; wxoIceMap = map;
     document.querySelectorAll('#wxo-days [data-wd]').forEach(el => { const r = map[el.dataset.wd], old = el.querySelector('[data-iceb]'); if (old) old.remove(); if (!r || r.p < 20) return;
-      el.insertAdjacentHTML('beforeend', `<button type="button" data-iceb="${el.dataset.wd}" aria-label="Eis morgens ${r.p} Prozent – Erklärung" class="absolute -top-[7px] -right-1 z-[1] inline-flex items-center gap-0.5 rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none text-slate-900 shadow-sm active:scale-95 transition" style="background:${ICE_COL(r.p)}"><span class="text-[10px] leading-none" aria-hidden="true">❄️</span>${r.p} %</button>`); });
+      wxoBadgeBox(el).insertAdjacentHTML('beforeend', `<button type="button" data-iceb="${el.dataset.wd}" aria-label="Eis morgens ${r.p} Prozent – Erklärung" class="order-2 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none text-slate-900 shadow-sm active:scale-95 transition" style="background:${ICE_COL(r.p)}"><span class="text-[10px] leading-none" aria-hidden="true">❄️</span>${r.p} %</button>`); });
   }).catch(() => { });
 }
 function wxoIceTip(b) {
