@@ -90,8 +90,33 @@ async function dwdCheck() {
   save('enyaq.dwdSeen', [...seen, ...fresh.map(a => a.id)].slice(-60));
   if (load('enyaq.dwdInit', null) == null) { save('enyaq.dwdInit', Date.now()); return; }   // erstes Öffnen nach dem Update: laufende Warnungen nur merken, kein Banner
   if (typeof iceMornBusy === 'function' && iceMornBusy()) { save('enyaq.dwdSeen', seen.filter(x => !fresh.some(a => a.id === x))); setTimeout(dwdCheck, 4000); return; }
-  fresh.sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n); dwdBanner(fresh[0]);
+  /* Auswahl in Einstellungen › Wetter: Arten + Mindeststufe; gleiche Art am selben Tag nur einmal (der DWD gibt Warnungen oft mit neuer Kennung neu heraus) */
+  const pick = fresh.filter(dwdBnWant).filter(a => !dwdBnShown().includes(dwdBnKey(a)));
+  if (!pick.length) return;
+  pick.sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n);
+  save('enyaq.dwdBnDay', [...dwdBnShown(), ...pick.map(dwdBnKey)].slice(-40)); dwdBanner(pick[0]);
 }
 setTimeout(dwdCheck, 2500);
 setInterval(() => { dwdFetch(true).then(() => dwdCheck()).catch(() => { }); }, 15 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(dwdCheck, 800); });
+
+/* Banner-Auswahl (Einstellungen › Wetter): settings.dwdBn = {off: [Gruppe…], min: 1–3 | 9 = keine}, synchronisiert. Gruppen über dwdShort. */
+const DWD_GRP = [['Glätte', '🧊', ['Glätte', 'Glatteis']], ['Frost', '❄️', ['Frost']], ['Schnee', '🌨️', ['Schnee']], ['Sturm', '💨', ['Sturm', 'Orkan', 'Wind']], ['Nebel', '🌫️', ['Nebel']], ['Gewitter', '⛈️', ['Gewitter']], ['Regen', '🌧️', ['Regen']], ['Tauwetter', '💧', ['Tauwetter']]];
+const dwdBnSet = () => { const v = (load(KEY_SETTINGS, {}) || {}).dwdBn; return { off: (v && Array.isArray(v.off)) ? v.off : [], min: (v && v.min) || 1 }; };
+const dwdGrpOf = (a) => { const sh = dwdShort(a.ev); return (DWD_GRP.find(g => g[2].includes(sh)) || ['Sonstige'])[0]; };
+function dwdBnWant(a) { const st = dwdBnSet(); return (DWD_SEV[a.sev] || DWD_SEV.minor).n >= st.min && !st.off.includes(dwdGrpOf(a)); }
+const dwdBnKey = (a) => dwdGrpOf(a) + '|' + wxIso(new Date(a.on && new Date(a.on) > new Date() ? a.on : Date.now()));
+const dwdBnShown = () => { const t = wxIso(new Date()); return (load('enyaq.dwdBnDay', []) || []).filter(k => k.split('|')[1] >= t); };
+function dwdBnSave(st) { setQuickSetting('dwdBn', st.off.length || st.min !== 1 ? { off: st.off, min: st.min } : undefined); dwdBnForm(); }
+function dwdBnForm() {
+  const box = $('set-dwd-chips'); if (!box) return; const st = dwdBnSet();
+  box.innerHTML = DWD_GRP.map(([n, ic]) => { const on = !st.off.includes(n);
+    return `<button type="button" data-dwdg="${n}" aria-pressed="${on}" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition active:scale-95 ${on ? 'border-orange-500 bg-orange-500 text-slate-900' : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 line-through decoration-1'}"><span aria-hidden="true">${ic}</span>${n}</button>`; }).join('');
+  $('set-dwd-min').value = String(st.min);
+  box.classList.toggle('opacity-40', st.min === 9); box.classList.toggle('pointer-events-none', st.min === 9);
+}
+$('set-dwd-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-dwdg]'); if (!b) return; const st = dwdBnSet(), n = b.dataset.dwdg;
+  st.off = st.off.includes(n) ? st.off.filter(x => x !== n) : [...st.off, n]; dwdBnSave(st); });
+$('set-dwd-min').addEventListener('change', (e) => { const st = dwdBnSet(); st.min = Number(e.target.value) || 1; dwdBnSave(st); });
+dwdBnForm();
+{ const o = showView; showView = function (name) { const r = o.apply(this, arguments); if (name === 'settings') try { dwdBnForm(); } catch (e) { } return r; }; }
