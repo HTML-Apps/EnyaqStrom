@@ -169,7 +169,7 @@ function rtCT(kwCap) {
   const kc = kwCap >= 150 ? 150 : kwCap >= 100 ? 100 : kwCap >= 75 ? 75 : 50; if (RT_CT[kc]) return RT_CT[kc];
   const c = RT_CV, cap = batteryKwh(); let per, pw, k = 1;
   if (c) { per = c.kwh / (c.s1 - c.s0); pw = (p) => cvPow(c, p); let raw = 0; for (let p = c.s0; p < c.s1; p++) raw += per / pw(p + 0.5) * 60; k = c.min > 0 && raw > 0 ? c.min / raw : 1; }
-  else { per = cap / 100; pw = (p) => p < 50 ? 95 : p < 80 ? 70 : 30; }
+  else { per = cap / 100; const dc = carProf().dc || 105; pw = (p) => p < 50 ? dc * 0.9 : p < 80 ? dc * 0.66 : dc * 0.29; }   // ohne eigene Messung: grobe Kurve aus der Höchstleistung des Profils
   const M = [0]; for (let p = 0; p < 100; p++) { const w = Math.min(pw(p + 0.5), kc); M.push(M[p] + per / Math.max(3, w) * 60 * (c ? Math.max(c && p >= c.s0 && p < c.s1 ? k : 1, k) : 1)); }
   return (RT_CT[kc] = M);
 }
@@ -540,7 +540,7 @@ const PX = {
   key: { key: 'enyaq.keyPush', on: '✓ Dieses Gerät erinnert rechtzeitig an den Škoda-Schlüssel.', car: true, def: true },
   bd: { key: 'enyaq.bdPush', on: '✓ Dieses Gerät gratuliert an den Jahrestagen von Kauf und Zulassung.', def: true },
   win: { key: 'enyaq.winPush', on: '✓ Dieses Gerät meldet den ersten Frost im Herbst und das Ende des Frosts im Frühjahr.', def: true },
-  yr: { key: 'enyaq.yrPush', on: '✓ Dieses Gerät meldet an Silvester dein Enyaq-Jahr.', def: true }
+  yr: { key: 'enyaq.yrPush', get on() { return '✓ Dieses Gerät meldet an Silvester dein ' + carShort() + '-Jahr.'; }, def: true }
 };
 const pxOn = (k) => { const v = load(PX[k].key, null); return PX[k].def ? v !== false : !!v; };
 const pxMsg = (k, t, bad) => { const el = $(k + '-push-msg'); if (el) { el.textContent = t || ''; el.classList.toggle('text-red-600', !!bad); el.classList.toggle('dark:text-red-400', !!bad); } };

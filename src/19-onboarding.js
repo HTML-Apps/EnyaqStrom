@@ -17,7 +17,7 @@ const onbStandalone = () => { try { return matchMedia('(display-mode: standalone
 (() => {
   /* Einladungslink: /?auto=epiq → Fahrzeug schon vor der Anmeldung (Titel und Bild auf dem Willkommensbildschirm) */
   const q = new URLSearchParams(location.search), a = (q.get('auto') || '').toLowerCase();
-  if (a) { const key = a.startsWith('epiq') ? 'epiq55' : a.startsWith('enyaq') ? 'enyaq50' : null;
+  if (a) { const key = a.startsWith('epiq') ? 'epiq55' : a.startsWith('enyaq') ? 'enyaq50' : a.startsWith('elroq') ? (CAR_PRESETS['elroq' + a.slice(5)] ? 'elroq' + a.slice(5) : 'elroq60') : null;   // /?auto=elroq85 bzw. /?auto=elroq (= 60)
     const was = carProf().key;
     if (key && !getReadings().length) { const st = load(KEY_SETTINGS, {}) || {}; if (key === 'enyaq50') delete st.car; else st.car = key; st.title = CAR_PRESETS[key].title; save(KEY_SETTINGS, st); try { applyTitle(); } catch (e) { } }
     q.delete('auto'); const clean = location.pathname + (q.toString() ? '?' + q : '');

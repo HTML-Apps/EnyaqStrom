@@ -260,6 +260,7 @@
   html.simple #hero-stats, html.simple #hero-rem-wrap, html.simple #frost-banner, html.simple #trips-banner, html.simple #wxo-card, html.simple #btm-card, html.simple #meter-card, html.simple #home-card, html.simple #news-card, html.simple #sos-card,
   html.simple #start-icons, html.simple #go-stat, html.simple #btn-wrap-preview, html.simple #go-akku, html.simple #go-prov, html.simple #go-badges, html.simple #kb-card,
   html.simple #bottom-nav, html.simple [data-place="bosch"], html.simple #rec-chips, html.simple #rep-mode [data-mode="fahrten"], html.simple [data-bt="kurve"], html.simple [data-bt="mehr"], html.simple #sec-eff, html.simple #sec-trends,
+  html.car-ne [data-dp="ausst"], html.car-ne [data-nav="ausst"] { display: none !important; }   /* Ausstattung = Datenblatt des Enyaq (src/13 AUSST) – nur beim Enyaq */
   html.simple [data-dp="akte"], html.simple [data-dp="ausst"], html.simple [data-dp="checkheft"], html.simple [data-filter="fahrten"], html.simple div:has(> #bt-minus),
   html.simple #sd-list [data-sec="fahrten"], html.simple #sd-list [data-sec="wetter"], html.simple #sd-list [data-sec="sprache"],
   html.simple #set-drawer [data-go="providers"], html.simple #set-drawer [data-go="kb"], html.simple #set-drawer [data-go="badges"],
@@ -292,7 +293,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=418">
+<link rel="stylesheet" href="/app.css?v=419">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -324,13 +325,13 @@
       </button>
       <div id="hero-car" class="relative -mx-3 mt-3 h-[clamp(230px,64vw,340px)]">
         <div id="veh-card" class="hidden" aria-label="Fahrzeugstatus"></div>
-        <div id="car-scroll" class="absolute inset-0 overflow-hidden select-none touch-pan-y focus:outline-none transition-opacity duration-500" tabindex="0" role="group" aria-roledescription="Karussell" aria-label="Bilder vom Enyaq, nach links oder rechts wischen zum Wechseln"><div class="car-slide absolute inset-0 pointer-events-none" style="opacity:1;transition:opacity .45s ease-in-out;will-change:opacity"><img src="/Bilder/Enyaq/hero/1.webp" width="880" height="512" fetchpriority="high" alt="Skoda Enyaq, Bild 1 von 9" draggable="false" class="absolute inset-x-4 top-0 bottom-2.5 w-[calc(100%-2rem)] h-[calc(100%-0.625rem)] object-contain object-bottom"></div></div>
+        <div id="car-scroll" class="absolute inset-0 overflow-hidden select-none touch-pan-y focus:outline-none transition-opacity duration-500" tabindex="0" role="group" aria-roledescription="Karussell" aria-label="Bilder vom Auto, nach links oder rechts wischen zum Wechseln"><div class="car-slide absolute inset-0 pointer-events-none" style="opacity:1;transition:opacity .45s ease-in-out;will-change:opacity"><img src="/Bilder/Enyaq/hero/1.webp" width="880" height="512" fetchpriority="high" alt="Skoda Enyaq, Bild 1 von 9" draggable="false" class="absolute inset-x-4 top-0 bottom-2.5 w-[calc(100%-2rem)] h-[calc(100%-0.625rem)] object-contain object-bottom"></div></div>
         <div id="car-live" class="absolute inset-0 flex items-end justify-center opacity-0 pointer-events-none transition-opacity duration-500" aria-hidden="true"><img src="/Bilder/Enyaq/Enyaq_live.webp" alt="Enyaq lädt" width="1074" height="584" decoding="async" draggable="false" class="max-h-full w-full object-contain object-bottom select-none"></div>
       </div>
       <script>/* Am PC: Platz für „Fahrzeugstatus“ sofort freihalten, wenn es Fahrzeugdaten gibt – sonst steht das Auto erst mittig und rückt dann nach links (gleiche Bedingung wie renderVehCard) */
         try { var vh = JSON.parse(localStorage.getItem('enyaq.vehicle') || 'null'), vs = JSON.parse(localStorage.getItem('enyaq.wxo4S') || 'null');
           if (matchMedia('(min-width: 1280px)').matches && vh && vh.ok && vs && vs.d && vs.d.soc != null) document.getElementById('hero-car').classList.add('has-veh');
-          var cs = JSON.parse(localStorage.getItem('enyaq.settings') || '{}'); if (cs && cs.car === 'epiq55') { var fi = document.querySelector('#car-scroll img'); fi.src = '/Bilder/Epiq/hero/2.webp'; fi.alt = 'Škoda Epiq'; } } catch (e) { }</script>
+          var cs = JSON.parse(localStorage.getItem('enyaq.settings') || '{}'); var fh = { epiq55: ['/Bilder/Epiq/hero/2.webp', 'Škoda Epiq'], elroq50: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'], elroq60: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'], elroq85: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'] }[cs && cs.car]; if (fh) { var fi = document.querySelector('#car-scroll img'); fi.src = fh[0]; fi.alt = fh[1]; } } catch (e) { }</script>
       <div id="car-dashes" class="hidden" aria-hidden="true"></div>
       <div id="hero-rem-wrap" class="mt-2 text-center">
         <p id="hero-rem-sub" class="mt-px px-2 truncate font-barlow font-bold text-[0.7rem] leading-4 tracking-[0.05em] text-white/80"></p>
@@ -1279,7 +1280,7 @@
       <div class="divide-y divide-slate-200 dark:divide-slate-800">
         <div class="py-4 first:pt-4 last:pb-0">
           <label for="set-car" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Fahrzeugtyp</label>
-          <select id="set-car" class="mt-1.5 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"><option value="enyaq50">Škoda Enyaq iV 50</option><option value="epiq55">Škoda Epiq 55</option></select>
+          <select id="set-car" class="mt-1.5 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"><option value="enyaq50">Škoda Enyaq iV 50</option><option value="epiq55">Škoda Epiq 55</option><option value="elroq50">Škoda Elroq 50 (52 kWh)</option><option value="elroq60">Škoda Elroq 60 (59 kWh)</option><option value="elroq85">Škoda Elroq 85 (77 kWh)</option></select>
           <p id="set-car-hint" class="mt-1.5 text-xs text-left text-slate-500 dark:text-slate-400">Setzt Standardwerte für Akku, Ladeleistung, WLTP, Routenplaner und Akku-Garantie.</p>
           <details class="mt-2"><summary class="cursor-pointer text-sm font-semibold text-sky-600 dark:text-sky-400">Technische Werte anpassen</summary>
             <div class="mt-2 grid grid-cols-3 gap-2"><div><label for="set-ct-m" class="text-xs text-slate-500 dark:text-slate-400">Gewicht [kg]</label><input id="set-ct-m" type="text" inputmode="numeric" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div><div><label for="set-ct-cw" class="text-xs text-slate-500 dark:text-slate-400">cw-Wert</label><input id="set-ct-cw" type="text" inputmode="decimal" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div><div><label for="set-ct-A" class="text-xs text-slate-500 dark:text-slate-400">Stirnfl. [m²]</label><input id="set-ct-A" type="text" inputmode="decimal" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div><div><label for="set-ct-wYrs" class="text-xs text-slate-500 dark:text-slate-400">Garantie [J.]</label><input id="set-ct-wYrs" type="text" inputmode="numeric" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div><div><label for="set-ct-wKm" class="text-xs text-slate-500 dark:text-slate-400">Garantie [km]</label><input id="set-ct-wKm" type="text" inputmode="numeric" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div><div><label for="set-ct-wSoh" class="text-xs text-slate-500 dark:text-slate-400">Mind. SoH [%]</label><input id="set-ct-wSoh" type="text" inputmode="numeric" autocomplete="off" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></div></div>
@@ -1386,7 +1387,7 @@
         </div>
         <div id="yr-push-box" class="py-4 first:pt-4 last:pb-0">
           <p class="block text-sm font-medium text-slate-700 dark:text-slate-300">Silvester</p>
-          <label class="mt-2 flex items-center justify-between gap-3"><span><span class="block text-sm font-medium text-slate-700 dark:text-slate-300">Jahresrückblick</span><span class="block text-xs text-left text-slate-500 dark:text-slate-400">Am 31. Dezember gegen 18 Uhr: „Dein Enyaq-Jahr“ mit km, kWh und Kosten – Antippen öffnet den Rückblick fürs ganze Jahr. Ist automatisch an, sobald dieses Gerät eine andere Benachrichtigung bekommt.</span></span><input id="set-yr-push" type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-600"></label>
+          <label class="mt-2 flex items-center justify-between gap-3"><span><span class="block text-sm font-medium text-slate-700 dark:text-slate-300">Jahresrückblick</span><span class="block text-xs text-left text-slate-500 dark:text-slate-400">Am 31. Dezember gegen 18 Uhr: „Dein <span data-car-short>Enyaq</span>-Jahr“ mit km, kWh und Kosten – Antippen öffnet den Rückblick fürs ganze Jahr. Ist automatisch an, sobald dieses Gerät eine andere Benachrichtigung bekommt.</span></span><input id="set-yr-push" type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-600"></label>
           <div class="mt-2 flex items-center gap-2"><button id="yr-test" type="button" class="shrink-0 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold active:scale-95 transition">Testnachricht senden</button><span id="yr-push-msg" class="min-w-0 text-xs text-left text-slate-500 dark:text-slate-400"></span></div>
         </div>
       </div>
@@ -2067,7 +2068,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=418"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=419"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';

@@ -125,9 +125,16 @@ function segPaint(sel, active) {
    überschreiben. Ohne Auswahl gilt der Enyaq iV 50 (= bisheriges Verhalten). Epiq: Werte laut EV Database (netto 51,7 kWh, 1.618 kg EU-Leergewicht,
    AC 11 kW, WLTP 13,7); cw und Stirnfläche sind Schätzwerte, bis Škoda sie nennt. */
 const CAR_PRESETS = {
-  enyaq50: { name: 'Škoda Enyaq iV 50', title: 'Škoda Enyaq', short: 'Enyaq', net: 52, ac: 7, wltp: 16, wltpHint: 'ca. 15,8 bis 16,1', m: 2050, crr: 0.0095, cw: 0.257, A: 2.56, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: true },
+  enyaq50: { name: 'Škoda Enyaq iV 50', title: 'Škoda Enyaq', short: 'Enyaq', net: 52, ac: 7, wltp: 16, wltpHint: 'ca. 15,8 bis 16,1', dc: 100, m: 2050, crr: 0.0095, cw: 0.257, A: 2.56, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: true },
+  /* Elroq (Baujahr 2025, gebraucht): Varianten 50/60/85 – Akku netto 52/59/77 kWh, AC 11 kW, DC max. 145/165/175 kW (Škoda-Datenblatt), WLTP-Verbrauch und
+     EU-Leergewicht laut Händler-/Testdaten (ADAC, inside-digital), cw 0,264–0,277 laut Škoda; Stirnfläche geschätzt */
+  elroq50: { name: 'Škoda Elroq 50', title: 'Škoda Elroq', short: 'Elroq', net: 52, ac: 11, dc: 145, wltp: 16, wltpHint: 'ca. 16', m: 1950, crr: 0.0095, cw: 0.27, A: 2.5, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: false, est: true, grp: 'elroq' },
+  elroq60: { name: 'Škoda Elroq 60', title: 'Škoda Elroq', short: 'Elroq', net: 59, ac: 11, dc: 165, wltp: 15.8, wltpHint: 'ca. 15,8', m: 2010, crr: 0.0095, cw: 0.27, A: 2.5, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: false, est: true, grp: 'elroq' },
+  elroq85: { name: 'Škoda Elroq 85', title: 'Škoda Elroq', short: 'Elroq', net: 77, ac: 11, dc: 175, wltp: 15.6, wltpHint: 'ca. 15,2 bis 16,6', m: 2120, crr: 0.0095, cw: 0.27, A: 2.5, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: false, est: true, grp: 'elroq' },
   epiq55: { name: 'Škoda Epiq 55', title: 'Škoda Epiq', short: 'Epiq', net: 51.7, ac: 11, wltp: 13.7, wltpHint: 'ca. 13,7', m: 1620, crr: 0.0095, cw: 0.27, A: 2.4, eta: 0.87, rec: 0.65, aux: 0.35, wYrs: 8, wKm: 160000, wSoh: 70, av: false, est: true },
 };
+/** Fahrzeuggruppe für Bilder/Texte (alle Elroq-Varianten teilen Bilder): 'enyaq' | 'epiq' | 'elroq' */
+const carGrp = (k = carProf().key) => (CAR_PRESETS[k] && CAR_PRESETS[k].grp) || k.replace(/\d+$/, '');
 const CAR_TECH = { m: [800, 4000], cw: [0.15, 0.5], A: [1.5, 4], wYrs: [1, 15], wKm: [10000, 500000], wSoh: [50, 90] };   // überschreibbar, mit gültigem Bereich
 function carProf(s = getSettings()) {
   const key = CAR_PRESETS[s.car] ? s.car : 'enyaq50', o = { ...CAR_PRESETS[key], key }, t = s.carT || {};

@@ -179,7 +179,9 @@ async function monthMessage(uid, ym) {
 }
 /* ---- Silvester: Jahresbilanz (31.12., bei Ausfall bis 2.1. nachgeholt) ---- */
 const yrOf = (today) => { const [y, m, d] = today.split('-').map(Number); return m === 12 && d === 31 ? y : m === 1 && d <= 2 ? y - 1 : null; };
-async function yearMessage(uid, y) {
+/* Kurzname des Autos für Push-Texte: erstes Wort des Modells aus den Einstellungen, sonst nach Fahrzeugprofil (settings.car) */
+const carWord = (set) => (String((set && set.model) || '').trim().split(/\s+/)[0]) || ({ epiq: 'Epiq', elroq: 'Elroq' })[String((set && set.car) || '').replace(/\d+$/, '')] || 'Enyaq';
+async function yearMessage(uid, y, set) {
   const r = await fetch(FS + '/enyaqStrom/' + uid + ':runQuery', { method: 'POST', headers: { Authorization: 'Bearer ' + await gToken(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'readings' }], where: { compositeFilter: { op: 'AND', filters: [
       { fieldFilter: { field: { fieldPath: 'date' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: y + '-01-01' } } },
@@ -189,7 +191,7 @@ async function yearMessage(uid, y) {
   const od = rs.map(x => Number(x.odometerKm)).filter(v => v > 0), km = od.length > 1 ? Math.max(...od) - Math.min(...od) : 0;
   if (!ch.length) return null;
   const f = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-  return { title: '🎆 Dein Enyaq-Jahr ' + y, body: [km > 0 ? f(km, 0) + ' km' : '', f(kwh, 0) + ' kWh', f(eur, 0) + ' €'].filter(Boolean).join(' · ') + ' – dein Jahresrückblick ist fertig.', kind: 'yr', tag: 'yr-' + y, url: '/?go=jahr&y=' + y };
+  return { title: '🎆 Dein ' + carWord(set) + '-Jahr ' + y, body: [km > 0 ? f(km, 0) + ' km' : '', f(kwh, 0) + ' kWh', f(eur, 0) + ' €'].filter(Boolean).join(' · ') + ' – dein Jahresrückblick ist fertig.', kind: 'yr', tag: 'yr-' + y, url: '/?go=jahr&y=' + y };
 }
 /* ---- Škoda-Schlüssel läuft ab: 7 Tage vorher, am Vortag und am Ablauftag (je Stufe einmal, auch nachgeholt) ---- */
 /** Jahrestage am heutigen Tag (Berlin): Kauf (settings.purchase JJJJ-MM-TT) und Zulassung (settings.year TT.MM.JJJJ), ab dem 1. Jahr; 29.02. → 28.02. */
@@ -201,7 +203,7 @@ function annivs(set, today) {
   return out;
 }
 function bdMessage(a, set, today) {
-  const name = (String((set && set.model) || '').trim().split(/\s+/)[0]) || 'Enyaq', J = (n) => n + (n === 1 ? ' Jahr' : ' Jahre');
+  const name = carWord(set), J = (n) => n + (n === 1 ? ' Jahr' : ' Jahre');
   return a.k === 'reg'
     ? { title: '🎂 Dein ' + name + ' wird heute ' + J(a.n) + ' alt!', body: 'Heute vor ' + J(a.n).replace('Jahre', 'Jahren') + ' wurde er zugelassen. Alles Gute! Öffne die App für die Geburtstagskarte.', kind: 'bd', tag: 'bd-reg-' + today, url: '/' }
     : { title: '🎉 ' + J(a.n) + ' mit deinem ' + name + '!', body: 'Heute vor ' + J(a.n).replace('Jahre', 'Jahren') + ' hast du ihn gekauft. Öffne die App für die Festkarte mit deiner Jahresbilanz.', kind: 'bd', tag: 'bd-buy-' + today, url: '/' };
@@ -270,7 +272,7 @@ async function runAccount(uid) {
       else { const ok = await frostFree21(uid, prefs); if (ok == null) o.sum = 'kein Ort'; else if (!ok) o.sum = 'noch Frost'; else { o.sum = await send(winL, { ...sumMessage(), tag: 'sum-' + y }); st.sumSent = y; } }
     } catch (e) { o.sumErr = String(e.message || e).slice(0, 120); } }
   if (yrL.length) { try { const y = yrOf(today);
-      if (y && String(st.yrSent || '') !== String(y)) { const m = await yearMessage(uid, y); o.yr = m ? await send(yrL, m) : 'keine Ladungen'; st.yrSent = String(y); }
+      if (y && String(st.yrSent || '') !== String(y)) { const m = await yearMessage(uid, y, prefs && prefs.settings); o.yr = m ? await send(yrL, m) : 'keine Ladungen'; st.yrSent = String(y); }
     } catch (e) { o.yrErr = String(e.message || e).slice(0, 120); } }
   if (JSON.stringify(st) !== JSON.stringify(st0 || {})) await fsSetStrings(`enyaqStrom/${uid}/settings/pushState`, { ...st, at: new Date().toISOString() }).catch(() => { });
   return o;
@@ -312,8 +314,8 @@ async function testPayload(kind, user) {
     const r = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String((set && set.year) || '').trim()), n = r ? Math.max(1, Number(today.slice(0, 4)) - +r[3]) : 3;
     return { p: { ...bdMessage({ k: 'reg', n }, set, today), tag: 'bd-test' }, real: false }; }
   if (kind === 'sum') return { p: { ...sumMessage(), tag: 'sum-test' }, real: false };
-  if (kind === 'yr') { const y = new Date().getFullYear(); let m = null; try { m = await yearMessage(user.uid, y); } catch (e) { }
-    return { p: { ...(m || { title: '🎆 Dein Enyaq-Jahr ' + y, body: '8.420 km · 1.214 kWh · 254 € – dein Jahresrückblick ist fertig.', kind: 'yr', url: '/?go=jahr&y=' + y }), tag: 'yr-test' }, real: !!m }; }
+  if (kind === 'yr') { const y = new Date().getFullYear(); let m = null, set = null; try { const pr = await fsGet(`enyaqStrom/${user.uid}/settings/prefs`); set = pr && pr.settings; m = await yearMessage(user.uid, y, set); } catch (e) { }
+    return { p: { ...(m || { title: '🎆 Dein ' + carWord(set) + '-Jahr ' + y, body: '8.420 km · 1.214 kWh · 254 € – dein Jahresrückblick ist fertig.', kind: 'yr', url: '/?go=jahr&y=' + y }), tag: 'yr-test' }, real: !!m }; }
   if (kind === 'win') { let min = null; try { const pr = await fsGet(`enyaqStrom/${user.uid}/settings/prefs`); min = await frostTonight(user.uid, pr); } catch (e) { }
     return { p: { ...winMessage(min != null && min <= 0 ? min : -2), tag: 'win-test' }, real: min != null && min <= 0 }; }
   return null;

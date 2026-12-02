@@ -138,7 +138,7 @@ async function cutWhite(src) {
 }
 /** Live-Modus: oben dauerhaft das Ladebild (Enyaq_live.webp) statt des Karussells; danach wieder Karussell mit Wechsel alle 30 Sekunden. */
 /* Ladebild je Fahrzeugprofil; es erscheint auch, solange der Fahrzeugstatus (Škoda-App) „lädt“ meldet (chargeHero) */
-const CAR_LIVE = { enyaq50: '/Bilder/Enyaq/Enyaq_live.webp', epiq55: '/Bilder/Epiq/Epiq_live.webp' };
+const CAR_LIVE = { enyaq50: '/Bilder/Enyaq/Enyaq_live.webp', epiq55: '/Bilder/Epiq/Epiq_live.webp', elroq50: '/Bilder/Elroq/hero/1.webp', elroq60: '/Bilder/Elroq/hero/1.webp', elroq85: '/Bilder/Elroq/hero/1.webp' };   // Elroq: noch kein eigenes Ladebild → Karussellbild
 /* Breite Bildfläche (Desktop/Querformat): ganzes Auto statt des am Handy angeschnittenen Bilds (endet dort am Bildschirmrand) */
 const CAR_LIVE_WIDE = { enyaq50: '/Bilder/Enyaq/Enyaq_live-voll.webp' };
 const heroWide = () => { const h = $('hero-car'); return !!h && h.clientHeight > 0 && h.clientWidth / h.clientHeight >= 1.8; };
@@ -177,6 +177,9 @@ const HERO_IMGS = [{ name: 1, src: '/Bilder/Enyaq/hero/1.webp', aspect: 1.7188, 
 const EPQ = (n, aspect, o = {}) => ({ name: n, src: '/Bilder/Epiq/hero/' + n + '.webp', aspect, extra: 0, noHd: true, ...o });
 const CAR_HERO = { epiq55: [EPQ(2, 1.9536, { extra: 0.03 }), EPQ(9, 1.8603, { extra: 0.0754 }), EPQ(10, 2.6884, { extra: 0.0854 }), EPQ(11, 2.0326, { extra: 0.0793 }),
   EPQ(12, 1.5349, { extra: 0.0529 }), EPQ(7, 2.0737, { extra: 0.1014 }), EPQ(8, 1.9696, { extra: 0.0957 }), EPQ(1, 2.1814), EPQ(5, 2.2, { cut: true }), EPQ(6, 1.9864, { cut: true }), EPQ(4, 1.3417, { tech: true })] };   // Reihenfolge im Karussell
+/* Elroq (alle Varianten): Bilder/Elroq/hero, aufbereitet mit tools/elroq_bilder.py */
+const ELQ = [{ name: 1, src: '/Bilder/Elroq/hero/1.webp', aspect: 1.9709, extra: 0.0599, noHd: true }];
+CAR_HERO.elroq50 = CAR_HERO.elroq60 = CAR_HERO.elroq85 = ELQ;
 const carAutoN = () => { const v = Number(getSettings().carN); return Number.isInteger(v) && v >= 1 && v <= HERO_IMGS.length ? v : 6; };            // Einstellung: so viele Bilder wechseln automatisch
 const carAutoMs = () => { const v = Number(getSettings().carSec); return (Number.isFinite(v) && v >= 5 && v <= 600 ? v : 30) * 1000; };   // Bilder/Enyaq/Enyaq1, 2, _4 (Akku-Schnitt), 3, 4, 5 (unten bleiben 3 Punkte als Deko); automatischer Wechsel alle 30 Sekunden
 async function initCarousel() {

@@ -24,7 +24,7 @@ const SEASON_CK = {
       card: 'from-sky-950 to-slate-900 text-sky-50 ring-sky-500/30', cardIc: 'bg-sky-500/20', cardSub: 'text-sky-200/80', cardX: 'text-sky-200/70' },
     photo: 'filter:saturate(.55) brightness(.85) hue-rotate(-8deg)', tint: 'linear-gradient(180deg,rgba(14,165,233,.28),rgba(15,23,42,.05) 40%,#0f172a 96%)', frost: true,
     badge: (m) => '❄ Erster Frost' + (m == null ? '' : ' · ' + (m < -0.4 ? 'heute Nacht −' + fmt(Math.abs(m), 0) : 'heute Nacht 0') + ' °C'),
-    done: 'Dein Enyaq ist winterfest.'
+    get done() { return 'Dein ' + carShort() + ' ist winterfest.'; }
   },
   sum: {
     key: 'summer', pend: 'sumPending', label: 'SOMMER-CHECK', name: 'Sommer-Check', title: 'Frost ist vorbei', icon: '☀',
@@ -42,7 +42,7 @@ const SEASON_CK = {
       card: 'from-amber-950 to-stone-900 text-amber-50 ring-amber-400/30', cardIc: 'bg-amber-400/20', cardSub: 'text-amber-200/80', cardX: 'text-amber-200/70' },
     photo: 'filter:saturate(1.1) brightness(1.02) sepia(.25)', tint: 'radial-gradient(90% 70% at 85% 0%,rgba(251,191,36,.55),transparent 60%),linear-gradient(180deg,rgba(251,146,60,.18),rgba(23,20,12,.05) 40%,#17140c 96%)', frost: false,
     badge: () => '☀ 14 Nächte ohne Frost',
-    done: 'Dein Enyaq ist bereit für den Sommer.'
+    get done() { return 'Dein ' + carShort() + ' ist bereit für den Sommer.'; }
   }
 };
 const winSeason = (d) => SEASON_CK.win.season(d);
