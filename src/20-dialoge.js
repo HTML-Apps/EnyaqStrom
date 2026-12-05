@@ -29,7 +29,8 @@ function ask(msg, o) {
     const prevFocus = document.activeElement, wrap = document.createElement('div');
     wrap.className = 'fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/60 p-3 sm:items-center'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
     wrap.innerHTML = `<div class="w-full max-w-md rounded-[26px] border border-slate-200 bg-white p-5 text-left text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-      ${o.title ? `<p class="text-lg font-bold">${esc(o.title)}</p>` : ''}<p class="${o.title ? 'mt-2 text-sm text-slate-600 dark:text-slate-300' : 'text-[15px]'} whitespace-pre-line leading-relaxed">${esc(msg)}</p>
+      ${o.icon ? `<div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-[26px]" aria-hidden="true">${esc(o.icon)}</div>` : ''}${o.title ? `<p class="text-lg font-bold">${esc(o.title)}</p>` : ''}<p class="${o.title ? 'mt-2 text-sm text-slate-600 dark:text-slate-300' : 'text-[15px]'} whitespace-pre-line leading-relaxed">${esc(msg)}</p>
+      ${o.note ? `<p class="mt-3 rounded-xl bg-slate-100 px-3 py-2.5 text-[12.5px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">${esc(o.note)}</p>` : ''}
       <div class="mt-5 flex gap-2"><button type="button" data-a="0" class="h-12 flex-1 rounded-2xl bg-slate-100 px-3 text-sm font-semibold active:bg-slate-200 dark:bg-slate-800 dark:active:bg-slate-700">${esc(o.cancel || 'Abbrechen')}</button>
       <button type="button" data-a="1" class="h-12 flex-1 rounded-2xl px-3 text-sm font-bold text-white ${o.danger ? 'bg-red-600 active:bg-red-700' : 'bg-emerald-600 active:bg-emerald-700'}">${esc(o.ok || 'OK')}</button></div></div>`;
     const end = (v) => { document.removeEventListener('keydown', key, true); wrap.remove(); try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) { } done(v); };

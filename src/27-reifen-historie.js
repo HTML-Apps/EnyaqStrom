@@ -288,8 +288,28 @@ document.addEventListener('click', (e) => {
   if (act === 'del') { const snap = labSnap(); lab.tsw = lab.tsw.filter(x => x.id !== tswEdit); setLab(lab); $('ts-sheet').classList.add('hidden'); renderTires(); labUndo('Reifenwechsel gelöscht', snap); return; }
   const sel = document.querySelector('#tsw-pick .border-emerald-500'), date = $('tsw-date').value; if (!sel || !date) return;
   const w = { id: tswEdit || labId(), date, ts: sel.dataset.tswp }, km = tsNum('tsw-km'); if (km > 0) w.km = Math.round(km);
+  const isNew = !tswEdit;
   lab.tsw = tswEdit ? lab.tsw.map(x => x.id === w.id ? w : x) : lab.tsw.concat(w); setLab(lab); $('ts-sheet').classList.add('hidden'); renderTires(); appNote('Reifenwechsel gespeichert');
+  if (isNew) setTimeout(() => tswNutAsk(w), 450);
 });
+/* Nach einem NEUEN Reifenwechsel (Variante A): Rückfrage „Radmuttern nachziehen?“ → einmalige Erinnerung bei km des Wechsels + 50 km
+   (km fehlt → letzter bekannter km-Stand; ganz ohne km → in 7 Tagen). Nur wenn nicht schon eine offene Radmuttern-Erinnerung existiert. */
+const TSW_NUT_KM = 50;
+async function tswNutAsk(w) {
+  const open = getReminders().some(r => !r.doneAt && /radmutter/i.test(r.title || ''));
+  if (open) return;
+  const base = w.km > 0 ? w.km : lastKnownKm(), dueKm = base > 0 ? Math.round(base) + TSW_NUT_KM : null;
+  const dueDate = dueKm ? null : ymd(addDays(parseYMD(w.date), 7));
+  const note = dueKm ? 'Fällig bei ' + fmt(dueKm, 0) + ' km · Wechsel bei ' + fmt(Math.round(base), 0) + ' km' : 'Kein km-Stand bekannt – Erinnerung am ' + fmtDate(dueDate) + '.';
+  const ok = await ask('Nach einem Radwechsel sollten die Radmuttern nach ca. ' + TSW_NUT_KM + ' km nachgezogen werden. Soll ich dich erinnern?',
+    { title: 'Radmuttern nachziehen?', icon: '🔧', note, ok: dueKm ? 'In ' + TSW_NUT_KM + ' km erinnern' : 'Erinnern', cancel: 'Nein danke' });
+  if (!ok) return;
+  const cat = getCategories().find(c => /reifen/i.test(c)), set = (getLab().tsets || []).find(s => s.id === w.ts);
+  const r = cleanRem({ id: Date.now(), title: 'Radmuttern nachziehen', category: cat || undefined, note: 'Nach dem Reifenwechsel am ' + fmtDate(w.date) + (set && set.name ? ' (' + set.name + ')' : '') + ' – mit Drehmomentschlüssel nachziehen.',
+    dueKm: dueKm || undefined, startKm: dueKm ? Math.round(base) : undefined, dueDate: dueDate || undefined, startDate: ymd(new Date()) });
+  commitReminders(getReminders().concat(r)); try { renderReminders(); } catch (e) { }
+  appNote(dueKm ? 'Erinnerung angelegt: Radmuttern bei ' + fmt(dueKm, 0) + ' km' : 'Erinnerung angelegt: Radmuttern am ' + fmtDate(dueDate));
+}
 $('tire-body').addEventListener('click', (e) => {
   if (tireSet !== 'hist') return;
   const g = e.target.closest('[data-tsgo]'); if (g) { e.stopPropagation(); tireSet = g.dataset.tsgo; renderTires(); return; }
