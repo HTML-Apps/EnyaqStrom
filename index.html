@@ -217,6 +217,8 @@
   html #home-card.home-vf .home-sub { color: #94a3b8; } html #home-card.home-vf .home-calc { color: #93c5fd; } html #home-card.home-vf .home-strong { color: #e2e8f0; }
   html #home-card.home-vf .home-bar { background: #ffda00; } html #home-card.home-vf .home-bar-cur { background: rgba(255,218,0,.45); }
   html #home-card.home-vf .home-dot { background: #ffda00; } html #home-card.home-vf .home-name { color: #ffda00; }
+  /* Dunkler Modus: alle Start-Widgets im Wisch-Bereich mit dem Blau-Verlauf von „Strom zuhause“ (Vattenfall); Notfall behält seine Karte */
+  html.dark #dash-swipe-track > .rounded-3xl:not(#home-card):not(#sos-card) { background: linear-gradient(160deg, #0b2a4a, #0f172a 70%); }
   @media (min-width: 1280px) {
     #hero-rem-sub { display: none; }
     body { padding-left: var(--dl); padding-right: var(--dr); }
@@ -293,7 +295,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=424">
+<link rel="stylesheet" href="/app.css?v=425">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -2068,7 +2070,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=424"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=425"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
