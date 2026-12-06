@@ -3,7 +3,7 @@
    Zwei Drehräder Jetzt → Ziel (Start vom Auto, Ziel = Ladelimit vom Auto, sonst 80 %), Ladeart 6,5 / 7 / 11 kW (Standard nach Saison-Check: Winter 6,5, Sommer 7; Wirkungsgrad aus chargeEfficiency) / DC 50 / DC 150 (eigene neueste Ladekurve über rtChargeMin, sonst grobe Profil-Kurve).
    Aufruf: Icon „Ladezeit“ in der Start-Leiste (src/39), Kurzbefehl am App-Symbol (manifest → /?go=ladezeit), Schnellmenü-Suche.
    ===================================================================== */
-const LZ_H = 48;                                                              // Zeilenhöhe der Drehräder
+const LZ_H = 56;                                                              // Zeilenhöhe der Drehräder
 let lzMode = 'ac7', lzA = 20, lzB = 80, lzTouched = false, lzSetAt = 0;
 function lzCar() { const c = load(KEY_WXO + 'S', null); return c && c.d && Date.now() - c.t < 6 * 3600e3 ? c.d : null; }
 function lzDcPrice() { let best = null; try { getProviders().forEach(n => { const v = pvPrices(n).dc; if (v && (!best || v < best)) best = v; }); } catch (e) { } return best; }
@@ -27,9 +27,9 @@ const lzDefAc = () => lzSeason() === 'win' ? 'ac65' : 'ac7';
 function lzEnsure() {
   if ($('lz-ov')) return;
   const wheel = (id, lab) => `<div class="flex flex-col items-center"><div class="text-[11px] font-extrabold tracking-[.12em] text-slate-500 dark:text-slate-400">${lab}</div>
-    <div class="relative mt-1 h-[200px] w-[128px]"><div id="${id}-hl" class="pointer-events-none absolute inset-x-0 top-[76px] h-12 rounded-2xl border-[1.5px] bg-slate-100 dark:bg-slate-800/80"></div>
-    <div id="${id}" tabindex="0" role="spinbutton" aria-label="${lab} in Prozent" class="lz-wheel relative h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none" style="padding:76px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)">
-    ${Array.from({ length: 101 }, (_, j) => 100 - j).map(i => `<div data-v="${i}" class="flex h-12 snap-center items-center justify-center font-barlow text-[26px] font-bold text-slate-400 dark:text-slate-600 transition-[font-size,color] duration-100">${i} %</div>`).join('')}</div></div>
+    <div class="relative mt-1 h-[200px] w-[128px]"><div id="${id}-hl" class="pointer-events-none absolute inset-x-0 top-[72px] h-14 rounded-2xl border-[1.5px] bg-slate-100 dark:bg-slate-800/80"></div>
+    <div id="${id}" tabindex="0" role="spinbutton" aria-label="${lab} in Prozent" class="lz-wheel relative h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none" style="padding:72px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)">
+    ${Array.from({ length: 101 }, (_, j) => 100 - j).map(i => `<div data-v="${i}" class="flex h-14 snap-center items-center justify-center font-barlow text-[26px] font-bold text-slate-400 dark:text-slate-600 transition-[font-size,color] duration-100">${i} %</div>`).join('')}</div></div>
     <div id="${id}-src" class="mt-1 h-4 text-[11px]"></div></div>`;
   const ov = document.createElement('div'); ov.id = 'lz-ov'; ov.className = 'hidden fixed inset-0 z-[74]'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'lz-h');
   ov.innerHTML = `<div id="lz-bd" class="absolute inset-0 bg-slate-950/40 opacity-0 transition-opacity duration-200"></div>
@@ -51,7 +51,9 @@ function lzEnsure() {
   $('lz-cmp').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (b) { lzMode = b.dataset.lzm; lzRender(); } });
   ['lz-a', 'lz-b'].forEach(id => {
     const w = $(id); let raf = 0;
-    w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const v = Math.max(0, Math.min(100, 100 - Math.round(w.scrollTop / LZ_H))); if (id === 'lz-a') lzA = v; else lzB = v; if (Date.now() - lzSetAt > 350) lzTouched = true; lzPaintWheel(id); lzRender(); lzSrcText(); }); }, { passive: true });
+    w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const v = Math.max(0, Math.min(100, 100 - Math.round(w.scrollTop / LZ_H))); const old = id === 'lz-a' ? lzA : lzB; if (id === 'lz-a') lzA = v; else lzB = v; if (v !== old && Date.now() - lzSetAt > 350) { try { navigator.vibrate && navigator.vibrate(6); } catch (er) { } }   /* Raster-Klick je % */
+      clearTimeout(w._snap); w._snap = setTimeout(() => { if (w._down) return; const t = (100 - v) * LZ_H; if (Math.abs(w.scrollTop - t) > 1) w.scrollTo({ top: t, behavior: 'smooth' }); }, 140); if (Date.now() - lzSetAt > 350) lzTouched = true; lzPaintWheel(id); lzRender(); lzSrcText(); }); }, { passive: true });
+    w.addEventListener('touchstart', () => { w._down = true; }, { passive: true }); w.addEventListener('touchend', () => { w._down = false; w.dispatchEvent(new Event('scroll')); }, { passive: true }); w.addEventListener('touchcancel', () => { w._down = false; }, { passive: true });
     w.addEventListener('click', (e) => { const r = e.target.closest('[data-v]'); if (r) w.scrollTo({ top: (100 - r.dataset.v) * LZ_H, behavior: 'smooth' }); });
     w.addEventListener('keydown', (e) => { const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : e.key === 'PageUp' ? 10 : e.key === 'PageDown' ? -10 : 0; if (!d) return; e.preventDefault();
       const v = Math.max(0, Math.min(100, (id === 'lz-a' ? lzA : lzB) + d)); w.scrollTo({ top: (100 - v) * LZ_H, behavior: 'smooth' }); });
