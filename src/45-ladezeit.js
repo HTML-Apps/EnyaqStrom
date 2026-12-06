@@ -1,0 +1,101 @@
+/* =====================================================================
+   Ladezeit-Rechner (Variante C): Bottom-Sheet bis ¾ der Höhe, Start dahinter leicht abgedunkelt sichtbar.
+   Zwei Drehräder Jetzt → Ziel (Start vom Auto, Ziel = Ladelimit vom Auto, sonst 80 %), Ladeart Zuhause (eigene kW = chargePowerKw()
+   + Ladeverlust aus liveForecast) / DC 50 / DC 150 (eigene neueste Ladekurve über rtChargeMin, sonst grobe Profil-Kurve).
+   Aufruf: Icon „Ladezeit“ in der Start-Leiste (src/39), Kurzbefehl am App-Symbol (manifest → /?go=ladezeit), Schnellmenü-Suche.
+   ===================================================================== */
+const LZ_H = 48;                                                              // Zeilenhöhe der Drehräder
+let lzMode = 'home', lzA = 20, lzB = 80, lzTouched = false, lzSetAt = 0;
+function lzCar() { const c = load(KEY_WXO + 'S', null); return c && c.d && Date.now() - c.t < 6 * 3600e3 ? c.d : null; }
+function lzDcPrice() { let best = null; try { getProviders().forEach(n => { const v = pvPrices(n).dc; if (v && (!best || v < best)) best = v; }); } catch (e) { } return best; }
+function lzCalc(mode, a, b) {
+  if (!(b > a)) return null;
+  if (mode === 'home') { const f = liveForecast(a, b); return { min: f.hours * 60, kwh: f.kwh, cost: f.cost }; }
+  const kw = mode === 'dc50' ? 50 : 150; try { rtCurveInit(); } catch (e) { }
+  const c = typeof RT_CV !== 'undefined' && RT_CV, kwh = c ? c.kwh / (c.s1 - c.s0) * (b - a) : (b - a) / 100 * batteryKwh() / 0.93, p = lzDcPrice();   // mit Ladekurve: deren gemessene kWh je %
+  return { min: rtChargeMin(a, b, kw), kwh, cost: p ? kwh * p : null };
+}
+const lzDur = (m) => m >= 60 ? fmtHM(m * 60) + ' h' : Math.max(1, Math.round(m)) + ' Min.';
+const lzModes = () => [['home', '🏠 ' + fmt(chargePowerKw(), chargePowerKw() % 1 ? 1 : 0) + ' kW'], ['dc50', 'DC 50'], ['dc150', 'DC 150']];
+
+function lzEnsure() {
+  if ($('lz-ov')) return;
+  const wheel = (id, lab) => `<div class="flex flex-col items-center"><div class="text-[11px] font-extrabold tracking-[.12em] text-slate-500 dark:text-slate-400">${lab}</div>
+    <div class="relative mt-1 h-[200px] w-[128px]"><div id="${id}-hl" class="pointer-events-none absolute inset-x-0 top-[76px] h-12 rounded-2xl border-[1.5px] bg-slate-100 dark:bg-slate-800/80"></div>
+    <div id="${id}" tabindex="0" role="spinbutton" aria-label="${lab} in Prozent" class="lz-wheel relative h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none" style="padding:76px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)">
+    ${Array.from({ length: 101 }, (_, i) => `<div data-v="${i}" class="flex h-12 snap-center items-center justify-center font-barlow text-[26px] font-bold text-slate-400 dark:text-slate-600 transition-[font-size,color] duration-100">${i} %</div>`).join('')}</div></div>
+    <div id="${id}-src" class="mt-1 h-4 text-[11px]"></div></div>`;
+  const ov = document.createElement('div'); ov.id = 'lz-ov'; ov.className = 'hidden fixed inset-0 z-[74]'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'lz-h');
+  ov.innerHTML = `<div id="lz-bd" class="absolute inset-0 bg-slate-950/40 opacity-0 transition-opacity duration-200"></div>
+  <div id="lz-sheet" class="absolute inset-x-0 bottom-0 mx-auto flex h-[75dvh] max-w-[34rem] translate-y-full flex-col rounded-t-[28px] border-t border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/90 text-slate-900 dark:text-white shadow-[0_-12px_40px_rgba(0,0,0,.45)] backdrop-blur-md transition-transform duration-300 ease-out" style="padding-bottom:max(14px,env(safe-area-inset-bottom))">
+    <div id="lz-grip" class="flex shrink-0 justify-center pt-2.5 pb-1 touch-none"><span class="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600"></span></div>
+    <div class="flex shrink-0 items-center justify-between px-5 pt-1"><h2 id="lz-h" class="text-[20px] font-extrabold tracking-[.14em]">LADEZEIT</h2>
+      <button id="lz-x" type="button" aria-label="Schließen" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-300 active:scale-95">✕</button></div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
+      <div class="mt-1 flex items-center justify-around">${wheel('lz-a', 'JETZT')}<div class="pb-4 text-2xl text-slate-400 dark:text-slate-600">→</div>${wheel('lz-b', 'ZIEL')}</div>
+      <div id="lz-modes" class="mt-2 flex gap-1.5"></div>
+      <div id="lz-res" class="mt-3 rounded-[22px] bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-800 dark:to-slate-900 p-4 text-white"></div>
+      <div id="lz-cmp" class="mt-2 grid grid-cols-2 gap-2"></div>
+      <p id="lz-note" class="mt-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400"></p>
+    </div></div>`;
+  document.body.appendChild(ov);
+  const st = document.createElement('style'); st.textContent = '.lz-wheel::-webkit-scrollbar{display:none}'; document.head.appendChild(st);
+  $('lz-bd').addEventListener('click', () => lzClose()); $('lz-x').addEventListener('click', () => lzClose());
+  $('lz-modes').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (!b) return; lzMode = b.dataset.lzm; try { localStorage.setItem('enyaq.lzMode', lzMode); } catch (er) { } lzRender(); });
+  $('lz-cmp').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (b) { lzMode = b.dataset.lzm; lzRender(); } });
+  ['lz-a', 'lz-b'].forEach(id => {
+    const w = $(id); let raf = 0;
+    w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const v = Math.max(0, Math.min(100, Math.round(w.scrollTop / LZ_H))); if (id === 'lz-a') lzA = v; else lzB = v; if (Date.now() - lzSetAt > 350) lzTouched = true; lzPaintWheel(id); lzRender(); lzSrcText(); }); }, { passive: true });
+    w.addEventListener('click', (e) => { const r = e.target.closest('[data-v]'); if (r) w.scrollTo({ top: +r.dataset.v * LZ_H, behavior: 'smooth' }); });
+    w.addEventListener('keydown', (e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : e.key === 'PageUp' ? -10 : e.key === 'PageDown' ? 10 : 0; if (!d) return; e.preventDefault();
+      const v = Math.max(0, Math.min(100, (id === 'lz-a' ? lzA : lzB) + d)); w.scrollTo({ top: v * LZ_H, behavior: 'smooth' }); });
+  });
+  /* Nach unten wischen am Griff bzw. Kopf schließt */
+  { const g = $('lz-sheet'); let y0 = null, dy = 0;
+    g.addEventListener('touchstart', (e) => { if (!e.target.closest('#lz-grip, #lz-h')) return; y0 = e.touches[0].clientY; dy = 0; g.style.transition = 'none'; }, { passive: true });
+    g.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); g.style.transform = `translateY(${dy}px)`; }, { passive: true });
+    g.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; g.style.transition = ''; g.style.transform = ''; if (dy > 90) lzClose(); }); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lz-ov').classList.contains('hidden')) lzClose(); });
+  window.addEventListener('popstate', () => { if (!$('lz-ov').classList.contains('hidden')) lzClose(true); });
+}
+function lzPaintWheel(id) {
+  const v = id === 'lz-a' ? lzA : lzB, w = $(id);
+  w.querySelectorAll('[data-v]').forEach(r => { const d = Math.abs(+r.dataset.v - v); r.style.fontSize = d === 0 ? '38px' : ''; r.classList.toggle('!text-slate-900', d === 0); r.classList.toggle('dark:!text-white', d === 0); });
+  w.setAttribute('aria-valuenow', v); w.setAttribute('aria-valuetext', v + ' %');
+  $(id + '-hl').style.borderColor = id === 'lz-b' ? '#34d399' : (isDark() ? '#64748b' : '#cbd5e1');
+}
+function lzRender() {
+  const ms = lzModes(); if (!ms.some(m => m[0] === lzMode)) lzMode = 'home';
+  $('lz-modes').innerHTML = ms.map(([k, t]) => `<button type="button" data-lzm="${k}" aria-pressed="${k === lzMode}" class="flex-1 rounded-xl py-2 text-[13px] font-bold transition ${k === lzMode ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">${t}</button>`).join('');
+  const r = lzCalc(lzMode, lzA, lzB), res = $('lz-res');
+  if (!r) res.innerHTML = `<div class="text-[11px] font-extrabold tracking-[.12em] text-emerald-100/80">LADEDAUER</div><div class="mt-1 text-[15px] font-semibold">Ziel muss über dem Startwert liegen.</div>`;
+  else res.innerHTML = `<div class="flex items-end justify-between gap-3"><div class="min-w-0"><div class="text-[11px] font-extrabold tracking-[.12em] text-emerald-100/80">LADEDAUER</div><div class="font-barlow text-[52px] font-bold leading-none tabular-nums">${lzDur(r.min)}</div></div>
+    <div class="shrink-0 text-right text-[12.5px] leading-relaxed text-emerald-50/80">fertig ≈ <b class="text-white">${hhmm(Date.now() + r.min * 60e3)}</b><br>+ ${fmt(r.kwh, 1)} kWh${r.cost != null ? ` · <b class="text-white">${eur(r.cost)}</b>` : ''}</div></div>`;
+  $('lz-cmp').innerHTML = ms.filter(m => m[0] !== lzMode).map(([k, t]) => { const c = lzCalc(k, lzA, lzB);
+    return `<button type="button" data-lzm="${k}" class="rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 px-3 py-2.5 text-left active:scale-[0.98] transition"><div class="text-[10.5px] text-slate-500 dark:text-slate-400">${k === 'home' ? 'Zuhause ' + t.replace('🏠 ', '') : t + (getLab().curves.length ? ' (Ladekurve)' : '')}</div><div class="text-[15px] font-bold tabular-nums">${c ? '≈ ' + lzDur(c.min) : '–'}</div></button>`; }).join('');
+  const dc = getLab().curves.some(c => c.kwh > 0 && c.s1 > c.s0);
+  $('lz-note').textContent = lzMode === 'home' ? 'Zuhause: ' + fmt(chargePowerKw(), 1) + ' kW Ladeleistung (Einstellungen › Laden & Akku) inkl. Ladeverlust, Kosten mit deinem Strompreis.'
+    : (dc ? 'DC aus deiner neuesten Ladekurve, begrenzt durch die Säule. Bei kaltem Akku deutlich länger.' : 'DC grob aus der Höchstleistung des Fahrzeugs – mit eigener Ladekurve (Berichte › Akku) genauer.') + (lzDcPrice() ? ' Kosten mit deinem günstigsten DC-Preis.' : '');
+}
+function lzSetWheels() { lzSetAt = Date.now(); ['lz-a', 'lz-b'].forEach(id => { $(id).scrollTop = (id === 'lz-a' ? lzA : lzB) * LZ_H; lzPaintWheel(id); }); }
+function lzSrcText() {
+  const d = lzCar();
+  $('lz-a-src').innerHTML = d && Math.round(d.soc) === lzA ? `<span class="text-emerald-600 dark:text-emerald-400">vom Auto${d.capturedAt ? ' · ' + hhmm(Date.parse(d.capturedAt)) : ''}</span>` : '<span class="text-slate-400">von Hand</span>';
+  $('lz-b-src').innerHTML = d && Math.round(d.targetSoc) === lzB ? '<span class="text-slate-500 dark:text-slate-400">Ladelimit</span>' : '';
+}
+function lzFromCar() { const d = lzCar(); if (d && d.soc != null) lzA = Math.round(d.soc); if (d && Number(d.targetSoc) > 0) lzB = Math.round(d.targetSoc); if (lzB <= lzA) lzB = Math.min(100, Math.max(80, lzA + 5)); }
+function lzOpen() {
+  lzEnsure(); lzTouched = false; try { lzMode = localStorage.getItem('enyaq.lzMode') || 'home'; } catch (e) { }
+  lzFromCar(); const ov = $('lz-ov'), sh = $('lz-sheet'), bd = $('lz-bd');
+  ov.classList.remove('hidden'); lzRender(); lzSrcText();
+  requestAnimationFrame(() => { lzSetWheels(); requestAnimationFrame(() => { sh.classList.remove('translate-y-full'); bd.classList.remove('opacity-0'); }); });
+  try { history.pushState({ lz: 1 }, ''); } catch (e) { }
+  if (apiEnabled()) wxoSoc().then(() => { if (!lzTouched && !$('lz-ov').classList.contains('hidden')) { lzFromCar(); lzSetWheels(); lzRender(); } lzSrcText(); }).catch(() => { });
+}
+function lzClose(fromPop) {
+  const ov = $('lz-ov'); if (!ov || ov.classList.contains('hidden')) return;
+  $('lz-sheet').classList.add('translate-y-full'); $('lz-bd').classList.add('opacity-0');
+  setTimeout(() => ov.classList.add('hidden'), 260);
+  if (!fromPop && history.state && history.state.lz) { try { history.back(); } catch (e) { } }
+}
+if (window.lzPending) { window.lzPending = false; setTimeout(lzOpen, 400); }

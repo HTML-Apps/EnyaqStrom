@@ -31,6 +31,20 @@
   ],
   "shortcuts": [
     {
+      "name": "Ladezeit",
+      "short_name": "Ladezeit",
+      "description": "Wie lange dauert das Laden?",
+      "url": "/?go=ladezeit",
+      "icons": [
+        {
+          "src": "/Bilder/sc-lz.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
       "name": "Laden Zuhause",
       "short_name": "Zuhause",
       "description": "Zählerstand Zuhause erfassen",
