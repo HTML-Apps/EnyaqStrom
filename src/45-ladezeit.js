@@ -26,23 +26,23 @@ const lzDefAc = () => lzSeason() === 'win' ? 'ac65' : 'ac7';
 
 function lzEnsure() {
   if ($('lz-ov')) return;
-  const wheel = (id, lab) => `<div class="flex flex-col items-center"><div class="text-[11px] font-extrabold tracking-[.12em] text-slate-500 dark:text-slate-400">${lab}</div>
-    <div class="relative mt-1 h-[200px] w-[128px]"><div id="${id}-hl" class="pointer-events-none absolute inset-x-0 top-[72px] h-14 rounded-2xl border-[1.5px] bg-slate-100 dark:bg-slate-800/80"></div>
-    <div id="${id}" tabindex="0" role="spinbutton" aria-label="${lab} in Prozent" class="lz-wheel relative h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none" style="padding:72px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)">
+  const wheel = (id, lab) => `<div class="flex min-h-0 flex-col items-center"><div class="text-[11px] font-extrabold tracking-[.12em] text-slate-500 dark:text-slate-400">${lab}</div>
+    <div data-lzbox class="relative mt-1 min-h-0 w-[128px] flex-1"><div id="${id}-hl" class="pointer-events-none absolute inset-x-0 top-[72px] h-14 rounded-2xl border-[1.5px] bg-slate-100 dark:bg-slate-800/80"></div>
+    <div id="${id}" tabindex="0" role="spinbutton" aria-label="${lab} in Prozent" class="lz-wheel absolute inset-0 snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none" style="padding:72px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)">
     ${Array.from({ length: 101 }, (_, j) => 100 - j).map(i => `<div data-v="${i}" class="flex h-14 snap-center items-center justify-center font-barlow text-[26px] font-bold text-slate-400 dark:text-slate-600 transition-[font-size,color] duration-100">${i} %</div>`).join('')}</div></div>
     <div id="${id}-src" class="mt-1 h-4 text-[11px]"></div></div>`;
   const ov = document.createElement('div'); ov.id = 'lz-ov'; ov.className = 'hidden fixed inset-0 z-[74]'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'lz-h');
   ov.innerHTML = `<div id="lz-bd" class="absolute inset-0 bg-slate-950/40 opacity-0 transition-opacity duration-200"></div>
-  <div id="lz-sheet" class="absolute inset-x-0 bottom-0 mx-auto flex h-[75dvh] max-w-[34rem] translate-y-full flex-col rounded-t-[28px] border-t border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/90 text-slate-900 dark:text-white shadow-[0_-12px_40px_rgba(0,0,0,.45)] backdrop-blur-md transition-transform duration-300 ease-out" style="padding-bottom:max(14px,env(safe-area-inset-bottom))">
+  <div id="lz-sheet" class="absolute inset-x-0 bottom-0 mx-auto flex min-h-[75dvh] max-h-[96dvh] max-w-[34rem] translate-y-full flex-col rounded-t-[28px] border-t border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/90 text-slate-900 dark:text-white shadow-[0_-12px_40px_rgba(0,0,0,.45)] backdrop-blur-md transition-transform duration-300 ease-out" style="padding-bottom:max(14px,env(safe-area-inset-bottom))">
     <div id="lz-grip" class="flex shrink-0 justify-center pt-2.5 pb-1 touch-none"><span class="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600"></span></div>
     <div class="flex shrink-0 items-center justify-between px-5 pt-1"><h2 id="lz-h" class="font-barlow text-[24px] font-bold tracking-[.14em]">LADEZEIT</h2>
       <button id="lz-x" type="button" aria-label="Schließen" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-300 active:scale-95">✕</button></div>
-    <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
-      <div class="mt-1 flex items-center justify-around">${wheel('lz-a', 'JETZT')}<div class="pb-4 text-2xl text-slate-400 dark:text-slate-600">→</div>${wheel('lz-b', 'ZIEL')}</div>
-      <div id="lz-modes" class="mt-2 flex gap-1.5"></div>
-      <div id="lz-res" class="mt-3 rounded-[22px] bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-800 dark:to-slate-900 p-4 text-white"></div>
-      <div id="lz-cmp" class="mt-2 grid grid-cols-2 gap-2"></div>
-      <p id="lz-note" class="mt-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400"></p>
+    <div class="flex min-h-0 flex-1 flex-col px-4 pb-2">
+      <div class="mt-1 flex min-h-[184px] flex-1 items-stretch justify-around">${wheel('lz-a', 'JETZT')}<div class="flex items-center pb-4 text-2xl text-slate-400 dark:text-slate-600">→</div>${wheel('lz-b', 'ZIEL')}</div>
+      <div id="lz-modes" class="mt-2 flex shrink-0 gap-1.5"></div>
+      <div id="lz-res" class="mt-3 shrink-0 rounded-[22px] bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-800 dark:to-slate-900 p-4 text-white"></div>
+      <div id="lz-cmp" class="mt-2 grid shrink-0 grid-cols-2 gap-2"></div>
+      <p id="lz-note" class="mt-2 shrink-0 text-[11px] leading-snug text-slate-500 dark:text-slate-400"></p>
     </div></div>`;
   document.body.appendChild(ov);
   const st = document.createElement('style'); st.textContent = '.lz-wheel::-webkit-scrollbar{display:none}'; document.head.appendChild(st);
@@ -63,6 +63,7 @@ function lzEnsure() {
     g.addEventListener('touchstart', (e) => { if (!e.target.closest('#lz-grip, #lz-h')) return; y0 = e.touches[0].clientY; dy = 0; g.style.transition = 'none'; }, { passive: true });
     g.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); g.style.transform = `translateY(${dy}px)`; }, { passive: true });
     g.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; g.style.transition = ''; g.style.transform = ''; if (dy > 90) lzClose(); }); }
+  try { let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (!$('lz-ov').classList.contains('hidden')) lzSetWheels(); }, 60); }).observe($('lz-a')); } catch (e) { }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lz-ov').classList.contains('hidden')) lzClose(); });
   window.addEventListener('popstate', () => { if (!$('lz-ov').classList.contains('hidden')) lzClose(true); });
 }
@@ -86,7 +87,9 @@ function lzRender() {
   $('lz-note').textContent = LZ_AC[lzMode] ? seaTxt + (lzMode === 'ac11' ? '11 kW z. B. an einer öffentlichen AC-Säule (ohne Preis). ' : 'Kosten mit deinem Strompreis. ') + 'Inkl. Ladeverlust.'
     : (dc ? 'DC aus deiner neuesten Ladekurve, begrenzt durch die Säule. Bei kaltem Akku deutlich länger.' : 'DC grob aus der Höchstleistung des Fahrzeugs – mit eigener Ladekurve (Berichte › Akku) genauer.') + (lzDcPrice() ? ' Kosten mit deinem günstigsten DC-Preis.' : '');
 }
-function lzSetWheels() { lzSetAt = Date.now(); ['lz-a', 'lz-b'].forEach(id => { $(id).scrollTop = (100 - (id === 'lz-a' ? lzA : lzB)) * LZ_H;   /* oben = hohe Werte */ lzPaintWheel(id); }); }
+/* Räder füllen die freie Höhe (kein Scrollen im Fenster): Polster oben/unten und Markierung mittig zur Radhöhe */
+function lzFit() { ['lz-a', 'lz-b'].forEach(id => { const w = $(id); if (!w) return; const h = w.clientHeight, pad = Math.max(0, Math.round((h - LZ_H) / 2)); w.style.paddingTop = w.style.paddingBottom = pad + 'px'; $(id + '-hl').style.top = pad + 'px'; }); }
+function lzSetWheels() { lzFit(); lzSetAt = Date.now(); ['lz-a', 'lz-b'].forEach(id => { $(id).scrollTop = (100 - (id === 'lz-a' ? lzA : lzB)) * LZ_H;   /* oben = hohe Werte */ lzPaintWheel(id); }); }
 function lzSrcText() {
   const d = lzCar();
   $('lz-a-src').innerHTML = d && Math.round(d.soc) === lzA ? `<span class="text-emerald-600 dark:text-emerald-400">vom Auto${d.capturedAt ? ' · ' + hhmm(Date.parse(d.capturedAt)) : ''}</span>` : '<span class="text-slate-400">von Hand</span>';
