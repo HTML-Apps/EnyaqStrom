@@ -57,7 +57,7 @@ function trMove(d) {
   setTimeout(() => { box.style.scrollSnapType = ''; }, 450);
   trEditPaint();
 }
-const TR_DEF = ['km', 'strom', 'ges', 'eff', 'fbv'];
+const TR_DEF = ['km', 'strom', 'ges', 'eff', 'fbv', 'pfl'];
 document.addEventListener('click', (e) => {
   const mv = e.target.closest('[data-trmv]'); if (mv) { trMove(Number(mv.dataset.trmv)); return; }
   if (e.target.closest('[data-trdone]')) { trEditEnd(); return; }
