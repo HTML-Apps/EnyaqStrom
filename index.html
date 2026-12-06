@@ -295,7 +295,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=428">
+<link rel="stylesheet" href="/app.css?v=429">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -325,7 +325,7 @@
         <span aria-hidden="true" class="select-none text-[30px] font-light leading-none text-slate-400">|</span>
         <span class="hs-cell block"><span class="block text-[21px] leading-tight font-semibold tabular-nums text-white"><span id="hs-kwh">–</span> <span class="text-[13px] font-medium text-white/70">kWh</span></span><span id="hs-kwh-l" class="mt-0.5 block truncate px-1 text-xs text-white/60">&nbsp;</span></span>
       </button>
-      <div id="hero-car" class="relative -mx-3 mt-3 h-[clamp(230px,64vw,340px)]">
+      <div id="hero-car" class="relative -mx-3 mt-[3px] h-[clamp(230px,64vw,340px)]">
         <div id="veh-card" class="hidden" aria-label="Fahrzeugstatus"></div>
         <div id="car-scroll" class="absolute inset-0 overflow-hidden select-none touch-pan-y focus:outline-none transition-opacity duration-500" tabindex="0" role="group" aria-roledescription="Karussell" aria-label="Bilder vom Auto, nach links oder rechts wischen zum Wechseln"><div class="car-slide absolute inset-0 pointer-events-none" style="opacity:1;transition:opacity .45s ease-in-out;will-change:opacity"><img src="/Bilder/Enyaq/hero/1.webp" width="880" height="512" fetchpriority="high" alt="Skoda Enyaq, Bild 1 von 9" draggable="false" class="absolute inset-x-4 top-0 bottom-2.5 w-[calc(100%-2rem)] h-[calc(100%-0.625rem)] object-contain object-bottom"></div></div>
         <div id="car-live" class="absolute inset-0 flex items-end justify-center opacity-0 pointer-events-none transition-opacity duration-500" aria-hidden="true"><img src="/Bilder/Enyaq/Enyaq_live.webp" alt="Enyaq lädt" width="1074" height="584" decoding="async" draggable="false" class="max-h-full w-full object-contain object-bottom select-none"></div>
@@ -2070,7 +2070,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=428"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=429"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
