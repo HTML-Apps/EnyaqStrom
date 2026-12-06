@@ -30,7 +30,7 @@ const dwdWhen = (a) => { const f = (d) => { const x = new Date(d), t = x.toLocal
   return f(a.on) + (a.off ? ' – ' + f(a.off) : ''); };
 /* A) Badges + Rand an den Prognose-Kacheln */
 function dwdBadges() {
-  const al = dwdAlerts();
+  const al = dwdAlerts().filter(dwdBdWant);
   document.querySelectorAll('#wxo-days [data-wd]').forEach(el => {
     el.querySelector('[data-dwdb]')?.remove(); el.style.boxShadow = '';
     const d0 = new Date(el.dataset.wd + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5);
@@ -43,7 +43,7 @@ function dwdBadges() {
 /* Erklärung: alle Warnungen eines Tages (Badge, `key` = Datum) bzw. eine einzelne (Banner, `key` = Kennung), schwerste zuerst */
 function dwdTip(key) {
   const el = $('wxo-ice-tip'); if (!el) return; let list;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) { const d0 = new Date(key + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5); list = dwdAlerts().filter(a => new Date(a.on) < d1 && (!a.off || new Date(a.off) > d0)); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) { const d0 = new Date(key + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5); list = dwdAlerts().filter(dwdBdWant).filter(a => new Date(a.on) < d1 && (!a.off || new Date(a.off) > d0)); }
   else list = dwdAlerts().filter(a => a.id === key);
   if (!list.length) return; clearTimeout(wxoIceT);
   list.sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n);
@@ -102,21 +102,28 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 
 /* Banner-Auswahl (Einstellungen › Wetter): settings.dwdBn = {off: [Gruppe…], min: 1–3 | 9 = keine}, synchronisiert. Gruppen über dwdShort. */
 const DWD_GRP = [['Glätte', '🧊', ['Glätte', 'Glatteis']], ['Frost', '❄️', ['Frost']], ['Schnee', '🌨️', ['Schnee']], ['Sturm', '💨', ['Sturm', 'Orkan', 'Wind']], ['Nebel', '🌫️', ['Nebel']], ['Gewitter', '⛈️', ['Gewitter']], ['Regen', '🌧️', ['Regen']], ['Tauwetter', '💧', ['Tauwetter']]];
-const dwdBnSet = () => { const v = (load(KEY_SETTINGS, {}) || {}).dwdBn; return { off: (v && Array.isArray(v.off)) ? v.off : [], min: (v && v.min) || 1 }; };
+const dwdBnSet = (k = 'dwdBn') => { const v = (load(KEY_SETTINGS, {}) || {})[k]; return { off: (v && Array.isArray(v.off)) ? v.off : [], min: (v && v.min) || 1 }; };
 const dwdGrpOf = (a) => { const sh = dwdShort(a.ev); return (DWD_GRP.find(g => g[2].includes(sh)) || ['Sonstige'])[0]; };
-function dwdBnWant(a) { const st = dwdBnSet(); return (DWD_SEV[a.sev] || DWD_SEV.minor).n >= st.min && !st.off.includes(dwdGrpOf(a)); }
+function dwdBnWant(a, k) { const st = dwdBnSet(k); return (DWD_SEV[a.sev] || DWD_SEV.minor).n >= st.min && !st.off.includes(dwdGrpOf(a)); }
 const dwdBnKey = (a) => dwdGrpOf(a) + '|' + wxIso(new Date(a.on && new Date(a.on) > new Date() ? a.on : Date.now()));
 const dwdBnShown = () => { const t = wxIso(new Date()); return (load('enyaq.dwdBnDay', []) || []).filter(k => k.split('|')[1] >= t); };
-function dwdBnSave(st) { setQuickSetting('dwdBn', st.off.length || st.min !== 1 ? { off: st.off, min: st.min } : undefined); dwdBnForm(); }
+/* Gleiche Auswahl zweimal: Banner (settings.dwdBn, Chips #set-dwd-chips, Stufe #set-dwd-min) und Badges in der Prognose (settings.dwdBd, #set-dwdb-chips / #set-dwdb-min) */
+const DWD_SEL = [['dwdBn', 'set-dwd-chips', 'set-dwd-min'], ['dwdBd', 'set-dwdb-chips', 'set-dwdb-min']];
+const dwdBdWant = (a) => dwdBnWant(a, 'dwdBd');
+function dwdBnSave(st, k = 'dwdBn') { setQuickSetting(k, st.off.length || st.min !== 1 ? { off: st.off, min: st.min } : undefined); dwdBnForm(); if (k === 'dwdBd') { try { dwdBadges(); } catch (e) { } try { if (typeof wxdRefresh === 'function') wxdRefresh(); } catch (e) { } } }
 function dwdBnForm() {
-  const box = $('set-dwd-chips'); if (!box) return; const st = dwdBnSet();
-  box.innerHTML = DWD_GRP.map(([n, ic]) => { const on = !st.off.includes(n);
-    return `<button type="button" data-dwdg="${n}" aria-pressed="${on}" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition active:scale-95 ${on ? 'border-orange-500 bg-orange-500 text-slate-900' : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 line-through decoration-1'}"><span aria-hidden="true">${ic}</span>${n}</button>`; }).join('');
-  $('set-dwd-min').value = String(st.min);
-  box.classList.toggle('opacity-40', st.min === 9); box.classList.toggle('pointer-events-none', st.min === 9);
+  DWD_SEL.forEach(([k, cid, mid]) => {
+    const box = $(cid); if (!box) return; const st = dwdBnSet(k);
+    box.innerHTML = DWD_GRP.map(([n, ic]) => { const on = !st.off.includes(n);
+      return `<button type="button" data-dwdg="${n}" aria-pressed="${on}" class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition active:scale-95 ${on ? 'border-orange-500 bg-orange-500 text-slate-900' : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 line-through decoration-1'}"><span aria-hidden="true">${ic}</span>${n}</button>`; }).join('');
+    $(mid).value = String(st.min);
+    box.classList.toggle('opacity-40', st.min === 9); box.classList.toggle('pointer-events-none', st.min === 9);
+  });
 }
-$('set-dwd-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-dwdg]'); if (!b) return; const st = dwdBnSet(), n = b.dataset.dwdg;
-  st.off = st.off.includes(n) ? st.off.filter(x => x !== n) : [...st.off, n]; dwdBnSave(st); });
-$('set-dwd-min').addEventListener('change', (e) => { const st = dwdBnSet(); st.min = Number(e.target.value) || 1; dwdBnSave(st); });
+DWD_SEL.forEach(([k, cid, mid]) => {
+  $(cid).addEventListener('click', (e) => { const b = e.target.closest('[data-dwdg]'); if (!b) return; const st = dwdBnSet(k), n = b.dataset.dwdg;
+    st.off = st.off.includes(n) ? st.off.filter(x => x !== n) : [...st.off, n]; dwdBnSave(st, k); });
+  $(mid).addEventListener('change', (e) => { const st = dwdBnSet(k); st.min = Number(e.target.value) || 1; dwdBnSave(st, k); });
+});
 dwdBnForm();
 { const o = showView; showView = function (name) { const r = o.apply(this, arguments); if (name === 'settings') try { dwdBnForm(); } catch (e) { } return r; }; }
