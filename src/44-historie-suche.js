@@ -1,5 +1,7 @@
 /* =====================================================================
-   Historie-Suche (Variante A): Suchfeld fest unter Alle/Laden/Kosten/Fahrten (nicht bei Fahrten, nicht im Bearbeiten-Modus).
+   Historie-Suche: Lupe `#hs-btn` neben ✎ öffnet ein schwebendes Fenster `#hs-pop` (Variante A der Knopf-Entwürfe; Liste dahinter abgedunkelt
+   und schon beim Tippen gefiltert, „Anzeigen“/Enter/Tipp daneben schließt). Danach Chip `#hs-chip` unter den Filtern (✕ hebt auf) und
+   Trefferzahl `#hs-badge` an der Lupe. Nicht bei Fahrten, nicht im Bearbeiten-Modus.
    Filtert live die sichtbaren Karten (Ladungen + Kosten) über deren Text (Titel, Notiz, Ort/Anbieter, Kategorie, Betrag, Datum) –
    mehrere Wörter = alle müssen vorkommen, Groß/klein und ä/ae egal. Treffer gelb markiert (<mark class="hs-m">).
    Zeitraum-Chips (Alle / laufendes Jahr / 90 Tage) wirken auch ohne Suchbegriff. Zeile mit Anzahl, Summe, Ø (Kosten: amount, Ladungen: cost).
@@ -9,16 +11,32 @@ let hsQ = '';
 const hsPer = () => load('enyaq.hsPer', 'all');
 const hsNorm = (s) => String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/\s+/g, ' ');
 (function hsBuild() {
-  const f = $('hist-filter'); if (!f || $('hs-box')) return;
+  const f = $('hist-filter'); if (!f || $('hs-pop')) return;
   const y = new Date().getFullYear();
-  f.insertAdjacentHTML('afterend', `<div id="hs-box" class="space-y-2">
-    <div class="relative"><svg class="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-      <input id="hs-q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Suchen – z. B. SB-Wäsche, Ionity, 6,00" aria-label="Historie durchsuchen"
-        class="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-10 text-[15px] text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 [&::-webkit-search-cancel-button]:hidden">
-      <button id="hs-clear" type="button" aria-label="Suche leeren" class="hidden absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200">✕</button></div>
-    <div id="hs-per" class="flex gap-1.5 text-xs font-semibold">${[['all', 'Alle Zeiträume'], ['y', String(y)], ['90', 'Letzte 90 Tage']].map(([k, n]) => `<button type="button" data-hsper="${k}" class="rounded-full px-3 py-1">${n}</button>`).join('')}</div>
-    <div id="hs-sum" class="hidden flex items-center justify-between gap-2 rounded-2xl bg-sky-50 px-3 py-2 text-[12.5px] text-sky-900 dark:bg-sky-500/15 dark:text-sky-100"></div></div>`);
+  /* Knopf neben ✎ (mit Trefferzahl), Chip unter den Filtern, schwebendes Fenster */
+  $('btn-edit').insertAdjacentHTML('beforebegin', `<button id="hs-btn" type="button" aria-label="Historie durchsuchen" title="Suchen" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100 active:scale-95 transition">
+    <svg class="h-[22px] w-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+    <span id="hs-badge" class="hidden absolute -right-1.5 -top-1.5 min-w-[18px] h-[18px] rounded-full bg-amber-500 px-1 text-[10.5px] font-extrabold leading-[18px] text-slate-950 tabular-nums"></span></button>`);
+  f.insertAdjacentHTML('afterend', `<div id="hs-chip" class="hidden"><span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-sky-100 py-1.5 pl-3 pr-1.5 text-[13px] font-semibold text-sky-900 dark:bg-sky-900/70 dark:text-sky-100">
+    <button id="hs-chip-open" type="button" class="min-w-0 truncate text-left"></button><button id="hs-chip-x" type="button" aria-label="Suche aufheben" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/70 text-xs dark:bg-slate-950/50">✕</button></span></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="hs-pop" class="hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Historie durchsuchen">
+    <div id="hs-bd" class="absolute inset-0 bg-slate-950/55"></div>
+    <div id="hs-panel" class="absolute rounded-[22px] border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+      <div class="relative"><svg class="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+        <input id="hs-q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Suchen – z. B. SB-Wäsche, Ionity, 6,00" aria-label="Suchbegriff"
+          class="w-full rounded-xl border-2 border-sky-500 bg-slate-50 py-2.5 pl-10 pr-10 text-[15px] text-slate-900 placeholder-slate-400 focus:outline-none dark:bg-slate-800 dark:text-slate-100 [&::-webkit-search-cancel-button]:hidden">
+        <button id="hs-clear" type="button" aria-label="Suchbegriff löschen" class="hidden absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200">✕</button></div>
+      <div id="hs-per" class="mt-2 flex gap-1.5 text-xs font-semibold">${[['all', 'Alle Zeiträume'], ['y', String(y)], ['90', '90 Tage']].map(([k, n]) => `<button type="button" data-hsper="${k}" class="rounded-full px-3 py-1">${n}</button>`).join('')}</div>
+      <div class="mt-2.5 flex items-center justify-between gap-2"><p id="hs-sum" class="min-w-0 text-[12.5px] text-slate-600 dark:text-sky-100"></p>
+        <button id="hs-go" type="button" class="shrink-0 rounded-xl bg-sky-500 px-3.5 py-2 text-sm font-bold text-sky-950 active:scale-95">Anzeigen</button></div></div></div>`);
 })();
+function hsPlace() {   // Fenster unter dem Kopf der Historie, so breit wie die Seite
+  const h = $('hist-head').getBoundingClientRect(), v = $('view-history').getBoundingClientRect(), pn = $('hs-panel');
+  const l = Math.max(6, v.left - 6), r = Math.max(6, innerWidth - v.right - 6);
+  pn.style.top = Math.max(8, h.bottom + 4) + 'px'; pn.style.left = l + 'px'; pn.style.right = r + 'px'; if (innerWidth - l - r > 640) { pn.style.right = 'auto'; pn.style.width = '640px'; } else pn.style.width = '';
+}
+function hsOpen() { if (histFilter === 'fahrten' || editMode) return; $('hs-pop').classList.remove('hidden'); hsPlace(); const q = $('hs-q'); q.value = hsQ; hsPaint(); setTimeout(() => { q.focus(); q.select(); }, 30); }
+function hsClose() { $('hs-pop').classList.add('hidden'); $('hs-q').blur(); }
 function hsPaint() {
   document.querySelectorAll('#hs-per [data-hsper]').forEach(b => { const on = b.dataset.hsper === hsPer();
     b.className = 'rounded-full px-3 py-1 ' + (on ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'); });
@@ -37,13 +55,14 @@ function hsMark(li, words) {
     if (p < v.length) frag.append(v.slice(p)); n.replaceWith(frag); });
 }
 function hsApply() {
-  const box = $('hs-box'); if (!box) return;
-  const trips = histFilter === 'fahrten'; box.classList.toggle('hidden', trips || editMode);
+  if (!$('hs-pop')) return;
+  const trips = histFilter === 'fahrten'; $('hs-btn').classList.toggle('hidden', trips || editMode); $('hs-chip').classList.toggle('hidden', trips || editMode);
   const list = $('history-list'); hsUnmark(list); hsPaint();
-  if (trips || editMode) return;
+  if (trips || editMode) { $('hs-badge').classList.add('hidden'); return; }
   const words = hsNorm(hsQ).trim().split(' ').filter(Boolean), per = hsPer();
   const from = per === 'y' ? new Date(new Date().getFullYear(), 0, 1).getTime() : per === '90' ? Date.now() - 90 * 864e5 : -Infinity;
-  if (!words.length && per === 'all') { $('hs-sum').classList.add('hidden'); return; }
+  const chip = $('hs-chip'), badge = $('hs-badge');
+  if (!words.length && per === 'all') { chip.classList.add('hidden'); badge.classList.add('hidden'); $('hs-sum').textContent = 'Tippen zum Filtern – Titel, Notiz, Ort, Kategorie, Betrag'; return; }
   const R = getReadings(), C = getCosts(); let n = 0, sum = 0, nl = 0, nk = 0;
   [...list.children].forEach(li => { if (li.classList.contains('hidden')) return;
     const o = li.dataset.kind === 'kosten' ? C[+li.dataset.cidx] : R[+li.dataset.idx]; if (!o) return;
@@ -52,15 +71,25 @@ function hsApply() {
     li.classList.toggle('hidden', !ok); if (!ok) return;
     n++; if (li.dataset.kind === 'kosten') { nk++; sum += Number(o.amount) || 0; } else { nl++; sum += Number(o.cost) || 0; }
     if (words.length) hsMark(li, words); });
-  const s = $('hs-sum'); s.classList.remove('hidden');
-  s.innerHTML = n ? `<span><b class="text-[15px] text-slate-900 dark:text-white">${n}</b> Treffer${nl && nk ? ` <span class="opacity-70">(${nl} Laden · ${nk} Kosten)</span>` : ''}</span><span>Summe <b class="text-[15px] text-slate-900 dark:text-white">${fmt(sum, 2)} €</b></span>${n > 1 ? `<span class="opacity-80">Ø ${fmt(sum / n, 2)} €</span>` : ''}`
-    : '<span>Keine Treffer' + (words.length ? ' für „' + esc(hsQ.trim()) + '“' : '') + (per !== 'all' ? ' im gewählten Zeitraum' : '') + '.</span>';
+  const perTxt = per === 'y' ? String(new Date().getFullYear()) : per === '90' ? '90 Tage' : '';
+  $('hs-sum').innerHTML = n ? `<b class="text-[15px] text-slate-900 dark:text-white">${n}</b> Treffer · <b class="text-slate-900 dark:text-white">${fmt(sum, 2)} €</b>${n > 1 ? ' · Ø ' + fmt(sum / n, 2) + ' €' : ''}${nl && nk ? ` <span class="opacity-70">(${nl} Laden · ${nk} Kosten)</span>` : ''}`
+    : 'Keine Treffer' + (perTxt ? ' im Zeitraum ' + perTxt : '') + '.';
+  chip.classList.remove('hidden');
+  $('hs-chip-open').textContent = '🔍 ' + [words.length ? '„' + hsQ.trim() + '“' : '', perTxt].filter(Boolean).join(' · ') + ' · ' + n + (n ? ' · ' + fmt(sum, 2) + ' €' : '');
+  badge.classList.toggle('hidden', false); badge.textContent = n > 99 ? '99+' : String(n);
   $('history-empty').classList.add('hidden');
 }
 { const o = applyHistFilter; applyHistFilter = function () { const r = o.apply(this, arguments); try { hsApply(); } catch (e) { } return r; }; }
 let hsT = 0;
 $('hs-q').addEventListener('input', (e) => { hsQ = e.target.value; clearTimeout(hsT); hsT = setTimeout(() => applyHistFilter(), 120); });
-$('hs-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { hsQ = ''; e.target.value = ''; applyHistFilter(); } });
+$('hs-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyHistFilter(); hsClose(); } if (e.key === 'Escape') hsClose(); });
 $('hs-clear').addEventListener('click', () => { hsQ = ''; $('hs-q').value = ''; applyHistFilter(); $('hs-q').focus(); });
+$('hs-btn').addEventListener('click', hsOpen);
+$('hs-go').addEventListener('click', () => { clearTimeout(hsT); applyHistFilter(); hsClose(); });
+$('hs-bd').addEventListener('click', hsClose);
+$('hs-chip-open').addEventListener('click', hsOpen);
+$('hs-chip-x').addEventListener('click', () => { hsQ = ''; save('enyaq.hsPer', 'all'); applyHistFilter(); });
+addEventListener('resize', () => { if (!$('hs-pop').classList.contains('hidden')) hsPlace(); });
+{ const o = showView; showView = function () { try { hsClose(); } catch (e) { } return o.apply(this, arguments); }; }
 $('hs-per').addEventListener('click', (e) => { const b = e.target.closest('[data-hsper]'); if (!b) return; save('enyaq.hsPer', b.dataset.hsper); applyHistFilter(); });
 try { hsApply(); } catch (e) { }
