@@ -35,7 +35,7 @@ function lzEnsure() {
   ov.innerHTML = `<div id="lz-bd" class="absolute inset-0 bg-slate-950/40 opacity-0 transition-opacity duration-200"></div>
   <div id="lz-sheet" class="absolute inset-x-0 bottom-0 mx-auto flex h-[75dvh] max-w-[34rem] translate-y-full flex-col rounded-t-[28px] border-t border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/90 text-slate-900 dark:text-white shadow-[0_-12px_40px_rgba(0,0,0,.45)] backdrop-blur-md transition-transform duration-300 ease-out" style="padding-bottom:max(14px,env(safe-area-inset-bottom))">
     <div id="lz-grip" class="flex shrink-0 justify-center pt-2.5 pb-1 touch-none"><span class="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600"></span></div>
-    <div class="flex shrink-0 items-center justify-between px-5 pt-1"><h2 id="lz-h" class="text-[20px] font-extrabold tracking-[.14em]">LADEZEIT</h2>
+    <div class="flex shrink-0 items-center justify-between px-5 pt-1"><h2 id="lz-h" class="font-barlow text-[24px] font-bold tracking-[.14em]">LADEZEIT</h2>
       <button id="lz-x" type="button" aria-label="Schließen" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-300 active:scale-95">✕</button></div>
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
       <div class="mt-1 flex items-center justify-around">${wheel('lz-a', 'JETZT')}<div class="pb-4 text-2xl text-slate-400 dark:text-slate-600">→</div>${wheel('lz-b', 'ZIEL')}</div>
