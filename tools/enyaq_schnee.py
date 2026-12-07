@@ -35,4 +35,21 @@ save(o, 1, car_rows.max())
 # 2: hinten, schwarzer Hintergrund – freistellen + weicher Bodenschatten
 im = Image.open(D + 'Schnee2-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
 a2 = eb['rembg_alpha'](im) / 255; o[:, :, 3] = np.maximum(a2, nd.binary_fill_holes(a2 > 0.5)) * 255
-o, ground = eb['add_shadow'](o); save(o, 2, ground)
+o, ground = eb['add_shadow'](o)
+# Zusätzlich Schatten unter dem ganzen Auto (wie in der Front-Ansicht): Fläche zwischen Unterkante der Karosserie und der Linie
+# durch die Aufstandspunkte der Räder (untere konvexe Hülle der Unterkante), weich gezeichnet und hinter das Auto gelegt.
+al = o[:, :, 3] / 255; car = al > 0.5; H, W = car.shape; cols = np.where(car.any(axis=0))[0]
+yb = np.full(W, -1); 
+for x in cols: yb[x] = np.where(car[:, x])[0].max()
+pts = [(x, yb[x]) for x in cols]; hull = []
+for p_ in pts:   # untere Hülle von unten gesehen = obere Hülle in Bildkoordinaten (größtes y)
+    while len(hull) >= 2 and (hull[-1][0] - hull[-2][0]) * (p_[1] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (p_[0] - hull[-2][0]) <= 0: hull.pop()
+    hull.append(p_)
+hx = np.array([h[0] for h in hull]); hy = np.array([h[1] for h in hull]); line = np.interp(np.arange(W), hx, hy)
+yy = np.arange(H)[:, None]; m = np.zeros((H, W)); ok = np.zeros(W, bool); ok[cols] = True
+m[:, ok] = ((yy >= yb[ok] - H * 0.01) & (yy <= line[ok] + H * 0.006)).astype(float)
+under = nd.gaussian_filter(m, sigma=(H * 0.012, W * 0.012)) * 1.25
+sh = np.clip(under, 0, 0.88); prev = al.copy()
+a_new = np.maximum(prev, sh * (1 - car)); o[:, :, :3] = np.where((prev > 0.02)[:, :, None], o[:, :, :3] * (prev / np.maximum(a_new, 1e-6))[:, :, None], 0)
+o[:, :, 3] = a_new * 255
+save(o, 2, ground)
