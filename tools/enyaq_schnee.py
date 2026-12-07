@@ -1,0 +1,38 @@
+"""Enyaq mit Schnee/Eis (Bilder von Gemini) → Bilder/Enyaq/hero/schnee1.webp (vorne, weißer Hintergrund) + schnee2.webp (hinten, schwarzer Hintergrund).
+Auto per rembg freistellen (wie tools/epiq_bilder.py).
+  Schnee1: Hintergrund weiß → vorhandener Schatten bleibt: außerhalb des Autos Deckkraft = Dunkelheit des Pixels, Farbe Schwarz.
+  Schnee2: Hintergrund schwarz → Schatten ist im Original nicht vom Hintergrund zu trennen, daher weicher Bodenschatten wie bei den Epiq-Bildern.
+Aufruf: python3 tools/enyaq_schnee.py   – gibt aspect/extra für HERO_SNOW (src/47) aus."""
+import importlib.util, os
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+spec = importlib.util.spec_from_file_location('eb', os.path.join(os.path.dirname(__file__), 'epiq_bilder.py'))
+src = open(spec.origin).read().split('\nfor n in ')[0]; eb = {}; exec(compile(src, spec.origin, 'exec'), eb)
+D = 'Bilder/Enyaq/'
+def save(o, n, ground=None):
+    out = Image.fromarray(o.clip(0, 255).astype(np.uint8), 'RGBA'); ys, xs = np.where(o[:, :, 3] > 12)
+    box = (max(0, xs.min() - 2), max(0, ys.min() - 2), xs.max() + 3, ys.max() + 3); out = out.crop(box)
+    if ground is None:   # Unterkante des Autos = unterste Zeile mit voller Deckkraft
+        ys2 = np.where((o[:, :, 3] > 250).any(axis=1))[0]; ground = ys2.max()
+    extra = round(max(0, box[3] - 1 - ground) / out.height, 4)
+    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/schnee{n}.webp', 'WEBP', quality=88, method=6)
+    print('schnee' + str(n), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
+# 1: vorne, weißer Hintergrund – echten Schatten übernehmen
+im = Image.open(D + 'Schnee1-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
+car = eb['rembg_alpha'](im) / 255
+car = np.maximum(car, nd.binary_fill_holes(car > 0.5).astype(float))   # Scheiben nicht durchsichtig
+lum = o[:, :, :3].mean(axis=2); lab, _ = nd.label(lum >= 247)   # reines Weiß, das mit dem Bildrand verbunden ist = Hintergrund (rembg nahm am Dach etwas mit)
+edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+bgw = nd.binary_dilation(np.isin(lab, list(edge)), iterations=1); car = np.where(bgw, 0, car)
+dark = np.clip((1 - o[:, :, :3].mean(axis=2) / 255 - 0.03) / 0.97, 0, 1)
+sh = np.clip(dark * 1.15, 0, 1); sh = np.where(car > 0.5, 0, sh)
+a = np.maximum(car, sh * (1 - car))
+o[:, :, :3] = np.where((car > 0.02)[:, :, None], o[:, :, :3], 0)
+o[:, :, 3] = a * 255
+car_rows = np.where((car > 0.9).any(axis=1))[0]
+save(o, 1, car_rows.max())
+# 2: hinten, schwarzer Hintergrund – freistellen + weicher Bodenschatten
+im = Image.open(D + 'Schnee2-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
+a2 = eb['rembg_alpha'](im) / 255; o[:, :, 3] = np.maximum(a2, nd.binary_fill_holes(a2 > 0.5)) * 255
+o, ground = eb['add_shadow'](o); save(o, 2, ground)
