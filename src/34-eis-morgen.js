@@ -46,6 +46,7 @@ function iceMornBusy() {
 /** Prüfen und ggf. zeigen (force: Vorschau unabhängig von Uhrzeit/Prognose/„schon gesehen“) */
 async function iceMornCheck(force) {
   try {
+    if (!force && getSettings().iceMornOff) return;                               // Einstellungen › Eis-Warnung: Häkchen „Eis-Check am Morgen“ aus
     if (!force && (isDesk() || liveHero || document.hidden || currentView !== 'dashboard' || load(KEY_ICEM, '') === todayYMD())) return;
     if ($('icem-sheet') && !$('icem-sheet').classList.contains('hidden')) return;
     if (!force && iceMornBusy()) { if ((iceMornCheck.tries = (iceMornCheck.tries || 0) + 1) <= 40) setTimeout(() => iceMornCheck(), 4000); return; }   // anderes Fenster offen (z. B. Wochencheck) → danach
@@ -93,3 +94,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') iceMornClose('later
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => iceMornCheck(), 1500); });
 setTimeout(() => iceMornCheck(), 2500);
 $('icem-prev').addEventListener('click', () => iceMornCheck(true).then(() => { if (!$('icem-sheet') || $('icem-sheet').classList.contains('hidden')) appNote('Keine Eis-Prognose verfügbar (Wetter-Standort fehlt oder Stellplatz Garage).'); }));
+
+/* Häkchen „Eis-Check am Morgen“ (settings.iceMornOff, synchronisiert; Vorschau geht immer) */
+{ const cb = $('set-icem'), paint = () => { cb.checked = !getSettings().iceMornOff; };
+  paint(); cb.addEventListener('change', () => setQuickSetting('iceMornOff', cb.checked ? undefined : true));
+  const o = showView; showView = function (name) { const r = o.apply(this, arguments); if (name === 'settings') try { paint(); } catch (e) { } return r; }; }
