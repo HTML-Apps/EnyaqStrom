@@ -295,7 +295,7 @@
   @media (prefers-reduced-motion: reduce) { #bd-conf i, #bdg-conf i { animation: none; top: var(--y, 10%); } #bd-card, #bdg-card { animation: none; } }
 </style>
 <!-- Tailwind fertig gebaut (npm run css) – am Ende des Kopfs wie früher das CDN, damit die Reihenfolge der Regeln gleich bleibt -->
-<link rel="stylesheet" href="/app.css?v=438">
+<link rel="stylesheet" href="/app.css?v=439">
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-black dark:text-slate-100 min-h-screen">
 
@@ -335,7 +335,8 @@
           if (matchMedia('(min-width: 1280px)').matches && vh && vh.ok && vs && vs.d && vs.d.soc != null) document.getElementById('hero-car').classList.add('has-veh');
           var cs = JSON.parse(localStorage.getItem('enyaq.settings') || '{}'); var fh = { epiq55: ['/Bilder/Epiq/hero/2.webp', 'Škoda Epiq'], elroq50: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'], elroq60: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'], elroq85: ['/Bilder/Elroq/hero/1.webp', 'Škoda Elroq'] }[cs && cs.car]; if (fh) { var fi = document.querySelector('#car-scroll img'); fi.src = fh[0]; fi.alt = fh[1]; }
           else { var dw = JSON.parse(localStorage.getItem('enyaq.dwd') || 'null'), nw = new Date(), ed = new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + 1);   /* Winter-Bild bei DWD Glätte/Frost/Schnee heute (wie snowNow in src/47) */
-            if (nw.getMonth() === 11 && nw.getDate() >= 20 && nw.getDate() <= 30) document.querySelector('#car-scroll img').src = '/Bilder/Enyaq/hero/weihnachten.webp';   /* 20.–30.12.: Weihnachtsbild vorne */
+            if ((nw.getMonth() === 11 && nw.getDate() === 31) || (nw.getMonth() === 0 && nw.getDate() === 1)) document.querySelector('#car-scroll img').src = '/Bilder/Enyaq/hero/silvester.webp';   /* 31.12.–1.1.: Silvesterbild */
+            else if (nw.getMonth() === 11 && nw.getDate() >= 20 && nw.getDate() <= 30) document.querySelector('#car-scroll img').src = '/Bilder/Enyaq/hero/weihnachten.webp';   /* 20.–30.12.: Weihnachtsbild vorne */
             else if (dw && (dw.alerts || []).some(function (a) { return /GLÄTTE|GLATTEIS|FROST|SCHNEE/i.test(a.ev || '') && (!a.on || new Date(a.on) < ed) && (!a.off || new Date(a.off) > nw); })) document.querySelector('#car-scroll img').src = '/Bilder/Enyaq/hero/schnee1.webp';  } } catch (e) { }</script>
       <div id="car-dashes" class="hidden" aria-hidden="true"></div>
       <div id="hero-rem-wrap" class="mt-2 text-center">
@@ -2079,7 +2080,7 @@
   </div>
 </nav>
 
-<script defer src="/app.js?v=438"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
+<script defer src="/app.js?v=439"></script>   <!-- App-Logik: gebaut aus src/*.js (npm run js) -->
 <script type="module">
 /* Firebase (modular SDK). Die Konfiguration ist kein Geheimnis – geschützt wird über Auth + Firestore-Regeln. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
