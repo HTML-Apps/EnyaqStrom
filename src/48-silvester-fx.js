@@ -1,5 +1,5 @@
 /* =====================================================================
-   Silvester-Animation (Variante B) über dem scharfen Silvesterbild im Start-Karussell (src/47, 31.12.–1.1.):
+   Silvester-Animation (Variante B) über dem scharfen Silvesterbild im Start-Karussell (src/47, Zeitraum einstellbar):
    Die Wunderkerzen funkeln (Glanz pulsiert, Funken sprühen nach außen) und Konfetti fällt über das Bild.
    Alles reines CSS in einer Ebene `.nye-fx` innerhalb der Karussell-Folie → blendet mit dem Bild ein/aus.
    Positionen der Wunderkerzen = Anteile am Bild (aus silvester.webp gemessen), Bildrechteck nachgerechnet wie object-contain + object-bottom.
@@ -45,4 +45,4 @@ function nyeFxInit(tries = 0) {
   const s = [...document.querySelectorAll('#car-scroll .car-slide')].find(x => (x.querySelector('img') || {}).src?.includes('/hero/silvester.webp'));
   if (s) nyeFx(s); else if (tries < 20) setTimeout(() => nyeFxInit(tries + 1), 250);
 }
-if (typeof nyeNow === 'function' && nyeNow()) setTimeout(nyeFxInit, 300);
+setTimeout(() => { if (window.heroTheme === 'nye' || nyeNow()) nyeFxInit(); }, 300);   /* Silvester-Thema aktiv (src/47) */
