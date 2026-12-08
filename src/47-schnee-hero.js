@@ -7,6 +7,7 @@
         Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, Hintergrund per KI (IS-Net im Browser, `kiMask`) + Weiß vom Rand weg (Schatten bleibt als
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
+   3) sonst Regen (regen.webp), wenn für heute Regen vorhergesagt ist (`rainNow`, abschaltbar `settings.heroRainOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
    ===================================================================== */
 const HERO_PICS = [
@@ -14,6 +15,14 @@ const HERO_PICS = [
   { id: 'nye', name: 'Silvester', src: '/Bilder/Enyaq/hero/silvester.webp', aspect: 1.7176, extra: 0.0444, from: '12-31', to: '01-01' },
 ];
 const HERO_SNOW1 = { name: 's1', src: '/Bilder/Enyaq/hero/schnee1.webp', aspect: 1.7176, extra: 0.0445, noHd: true };
+const HERO_RAIN = { name: 'rain', src: '/Bilder/Enyaq/hero/regen.webp', aspect: 1.7244, extra: 0.042, noHd: true };
+/* Regen heute laut Tages-Vorhersage (Zwischenspeicher der Verbrauchs-Prognose `enyaq.wxo4F`, src/09 wxoForecast): ≥ 1 mm und Wettercode
+   Niesel/Regen/Schauer/Gewitter (51–67, 80–82, 95–99; Schnee 71–77/85–86 zählt nicht). Abschaltbar `settings.heroRainOff`. */
+function rainNow() {
+  if (getSettings().heroRainOff) return false;
+  const c = load(KEY_WXO + 'F', null), t = (c && c.days || []).find(x => x.d === wxIso(new Date())), w = t && +t.w;
+  return !!t && (+t.p || 0) >= 1 && ((w >= 51 && w <= 67) || (w >= 80 && w <= 82) || w >= 95);
+}
 const mdOf = (d) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const mdIn = (md, from, to) => from <= to ? md >= from && md <= to : md >= from || md <= to;   // über den Jahreswechsel: 12-31 … 01-01
 const mdTxt = (md) => md ? md.slice(3) + '.' + md.slice(0, 2) + '.' : '–';
@@ -35,8 +44,9 @@ function snowApply(imgs) {
   window.heroTheme = null;
   if (CAR_HERO[carProf().key] || !imgs.length) return;
   let th = heroThemeNow(); if (th && !th.src) { heroImgFetch(th.id); th = null; }   // eigenes Bild noch nicht auf diesem Gerät → erst nach dem Laden (nächstes Öffnen)
-  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : snowNow() ? { ...HERO_SNOW1 } : null;
-  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : 'snow'; }
+  const snow = !th && snowNow(), rain = !th && !snow && rainNow();
+  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : snow ? { ...HERO_SNOW1 } : rain ? { ...HERO_RAIN } : null;
+  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : snow ? 'snow' : 'rain'; }
   try { save('enyaq.hero1', { d: mdOf(new Date()), src: m ? (th && th.own ? 'himg:' + th.id : m.src) : '' }); } catch (e) { }
 }
 
@@ -182,7 +192,10 @@ function heroThRender() {
     ${heroThEdit === 'new' ? editor(null) : ''}
     <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
       <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch bei DWD-Warnung Glätte/Frost/Schnee, wenn kein Thema gilt</p></div>
-      <input type="checkbox" data-thsnow aria-label="Schnee-Bild bei Warnung anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${sOff ? '' : ' checked'}></li></ul>
+      <input type="checkbox" data-thsnow aria-label="Schnee-Bild bei Warnung anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${sOff ? '' : ' checked'}></li>
+    <li class="flex items-center gap-3 py-2.5"><img src="${HERO_RAIN.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Regen${window.heroTheme === 'rain' ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
+      <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch, wenn für heute Regen (ab 1 mm) vorhergesagt ist und weder Thema noch Schnee gilt</p></div>
+      <input type="checkbox" data-thrain aria-label="Regen-Bild anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${getSettings().heroRainOff ? '' : ' checked'}></li></ul>
     ${heroThEdit ? '' : `<button type="button" data-thadd class="mt-1 w-full rounded-xl border-2 border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">+ Themen-Bild hinzufügen</button>`}`;
   keep.forEach(([k, v]) => { const el = $(k); if (el) el.type === 'checkbox' ? el.checked = v : el.value = v; });
 }
@@ -222,6 +235,7 @@ async function heroThSubmit(id) {
         try { heroNew = { ...(await heroPrepImg(f, $('th-rmbg').checked, prog)), file: f }; heroThErr = ''; if (heroNew.ki === false) appNote('KI nicht erreichbar – einfaches Freistellen verwendet (Schnee/helle Teile können fehlen).'); }
         catch (er) { heroThErr = 'Bild konnte nicht gelesen werden.'; }
         heroThRender(); return; }
+      if (e.target.matches('[data-thrain]')) { setQuickSetting('heroRainOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       if (e.target.matches('[data-thsnow]')) { setQuickSetting('heroSnowOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       const on = e.target.closest('[data-thon]'); if (!on) return; const list = heroThCfg(), t = list.find(x => x.id === on.dataset.thon); t.off = !on.checked;
       const err = heroThSave(list); if (err) { on.checked = false; appNote(err); return; } heroThRender();
