@@ -4,7 +4,7 @@
       – eingebaut `HERO_PICS` (Weihnachten, Silvester; Bild im Repo), Abweichungen in `settings.heroTh` = {id: {from, to, off}}
       – eigene, hochgeladene `settings.heroPics` = [{id, name, from, to, off, v, aspect, extra}] (in SYNC_SET_KEYS);
         Bild je Thema privat in der Cloud `settings/timg_hero_<id>` {v, d} (cloud.setTireImg) + Zwischenspeicher `enyaq.himg.<id>` {v, d}.
-        Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, weißer/heller Hintergrund vom Rand her weg (Schatten bleibt als
+        Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, Hintergrund per KI (IS-Net im Browser, `kiMask`) + Weiß vom Rand weg (Schatten bleibt als
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
@@ -41,27 +41,84 @@ function snowApply(imgs) {
 }
 
 /* ---------- eigenes Bild: aufbereiten, hochladen, holen ---------- */
-async function heroPrepImg(file, removeBg) {
+/* KI-Freistellen (wie tools/enyaq_schnee.py white_bg, dort mit rembg): IS-Net (Apache-2.0) uint8, onnx-community/ISNet-ONNX, im Browser über
+   onnxruntime-web (WASM, nur bei Bedarf von jsDelivr geladen). Modell einmalig ~44 MB → Cache Storage `ki-modell` (nicht „enyaq-…“, sonst löscht
+   der Service Worker es bei jeder neuen Version). Ohne Netz/Fehler → einfaches Verfahren `heroFloodBg`. */
+const KI_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/', KI_MODEL = 'https://huggingface.co/onnx-community/ISNet-ONNX/resolve/main/onnx/model_quantized.onnx';
+let kiSess = null;
+async function kiLoad(prog) {
+  if (kiSess) return kiSess;
+  if (!window.ort) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = KI_ORT + 'ort.wasm.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('onnxruntime nicht ladbar')); document.head.appendChild(sc); });
+  ort.env.wasm.wasmPaths = KI_ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  let c = null; try { c = await caches.open('ki-modell'); } catch (e) { }
+  const hit = c && await c.match(KI_MODEL); let buf;
+  if (hit) buf = await hit.arrayBuffer();
+  else {
+    const r = await fetch(KI_MODEL); if (!r.ok) throw new Error('KI-Modell ' + r.status);
+    const n = +r.headers.get('content-length') || 44.3e6, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; prog('KI-Modell wird geladen … ' + Math.min(99, Math.round(got / n * 100)) + ' % (einmalig, ca. 44 MB)'); }
+    const blob = new Blob(parts); buf = await blob.arrayBuffer(); try { if (c) await c.put(KI_MODEL, new Response(blob)); } catch (e) { }
+  }
+  prog('KI wird gestartet …'); kiSess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] }); return kiSess;
+}
+async function kiMask(cv, prog) {   // → Float32Array 0…1 je Pixel (Auto)
+  const s = await kiLoad(prog), S = 1024, t = document.createElement('canvas'); t.width = t.height = S; const tx = t.getContext('2d'); tx.drawImage(cv, 0, 0, S, S);
+  prog('Stellt das Auto frei …'); await new Promise(r => setTimeout(r, 40));
+  const p = tx.getImageData(0, 0, S, S).data, SS = S * S, f = new Float32Array(3 * SS);
+  for (let i = 0; i < SS; i++) { f[i] = p[i * 4] / 255 - 0.5; f[i + SS] = p[i * 4 + 1] / 255 - 0.5; f[i + 2 * SS] = p[i * 4 + 2] / 255 - 0.5; }
+  const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', f, [1, 3, S, S]) }), o = out[s.outputNames[0]].data;
+  let mn = Infinity, mx = -Infinity; for (let i = 0; i < SS; i++) { if (o[i] < mn) mn = o[i]; if (o[i] > mx) mx = o[i]; }
+  const m = document.createElement('canvas'); m.width = m.height = S; const mc = m.getContext('2d'), md = mc.createImageData(S, S);
+  for (let i = 0; i < SS; i++) { const v = Math.round((o[i] - mn) / (mx - mn || 1) * 255); md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = v; md.data[i * 4 + 3] = 255; }
+  mc.putImageData(md, 0, 0); const w = cv.width, h = cv.height, r = document.createElement('canvas'); r.width = w; r.height = h;
+  const rc = r.getContext('2d'); rc.imageSmoothingQuality = 'high'; rc.drawImage(m, 0, 0, w, h); const rd = rc.getImageData(0, 0, w, h).data, car = new Float32Array(w * h);
+  for (let i = 0; i < car.length; i++) car[i] = rd[i * 4] / 255; return car;
+}
+function heroFlood(w, h, ok) {   // vom Rand erreichbare Pixel mit ok(i) → Uint8Array
+  const N = w * h, seen = new Uint8Array(N), st = new Int32Array(N); let n = 0;
+  const push = (i) => { if (!seen[i] && ok(i)) { seen[i] = 1; st[n++] = i; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (n) { const i = st[--n], x = i % w; if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (i >= w) push(i - w); if (i < N - w) push(i + w); }
+  return seen;
+}
+function heroKiApply(d, w, h, car, bgL) {   // Auto aus der KI-Maske, Scheiben gefüllt, reines Weiß am Rand weg, Schatten aus der Dunkelheit (nur heller Hintergrund)
+  const N = w * h, L = (i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  const outside = heroFlood(w, h, (i) => car[i] <= 0.5); for (let i = 0; i < N; i++) if (!outside[i]) car[i] = 1;
+  const wb = heroFlood(w, h, (i) => L(i) >= 247);
+  for (let i = 0; i < N; i++) { const x = i % w; if (wb[i] || (x > 0 && wb[i - 1]) || (x < w - 1 && wb[i + 1]) || (i >= w && wb[i - w]) || (i < N - w && wb[i + w])) car[i] = 0; }
+  const light = bgL > 200; let ground = -1;
+  for (let i = 0; i < N; i++) {
+    const c = car[i]; let sh = 0; if (light && c <= 0.5) sh = Math.min(1, Math.max(0, (1 - L(i) / 255 - 0.03) / 0.97) * 1.15);
+    const a = Math.max(c, sh * (1 - c)); if (c <= 0.02) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0; d[i * 4 + 3] = Math.round(a * 255);
+    if (c > 0.9) ground = (i / w) | 0;
+  }
+  return ground;
+}
+function heroFloodBg(d, w, h, bgL) {   // einfaches Verfahren ohne KI: heller Hintergrund vom Rand her (Schnee/helle Teile am Auto können mit verschwinden)
+  const L = (i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3, sat = (i) => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) - Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+  const bg = heroFlood(w, h, (i) => L(i) >= bgL - 95 && sat(i) <= 26);
+  for (let i = 0; i < w * h; i++) if (bg[i]) { const a = Math.min(1, Math.max(0, (bgL - 4 - L(i)) / (bgL * 0.9)) * 1.15); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0; d[i * 4 + 3] = Math.round(a * 255); }
+}
+async function heroPrepImg(file, removeBg, prog = () => { }) {
   const bmp = await createImageBitmap(file), sc = Math.min(1, 1100 / bmp.width), w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
-  const id = cx.getImageData(0, 0, w, h), d = id.data, N = w * h, L = (i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3, sat = (i) => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) - Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
-  let hasAlpha = false; for (let i = 0; i < N; i += 7) if (d[i * 4 + 3] < 245) { hasAlpha = true; break; }
+  const id = cx.getImageData(0, 0, w, h), d = id.data, N = w * h, L = (i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  let hasAlpha = false, ground = -1, ki = false; for (let i = 0; i < N; i += 7) if (d[i * 4 + 3] < 245) { hasAlpha = true; break; }
   if (removeBg && !hasAlpha) {
     const edge = []; for (let x = 0; x < w; x += 4) edge.push(L(x), L((h - 1) * w + x)); for (let y = 0; y < h; y += 4) edge.push(L(y * w), L(y * w + w - 1));
-    edge.sort((a, b) => a - b); const bgL = edge[Math.floor(edge.length / 2)], stop = bgL - 95;   // Hintergrund-Helligkeit (Median am Rand); dunkler als bg−95 = Auto
-    const seen = new Uint8Array(N), q = []; for (let x = 0; x < w; x++) q.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) q.push(y * w, y * w + w - 1);
-    while (q.length) { const i = q.pop(); if (seen[i]) continue; seen[i] = 1; const l = L(i); if (l < stop || sat(i) > 26) continue;
-      const a = Math.max(0, Math.min(1, (bgL - 4 - l) / (bgL * 0.9))) * 1.15; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0; d[i * 4 + 3] = Math.round(Math.min(1, a) * 255);   // Schatten = Schwarz, Deckkraft nach Dunkelheit
-      const x = i % w, y = (i / w) | 0; if (x > 0) q.push(i - 1); if (x < w - 1) q.push(i + 1); if (y > 0) q.push(i - w); if (y < h - 1) q.push(i + w); }
+    edge.sort((a, b) => a - b); const bgL = edge[Math.floor(edge.length / 2)];   // Hintergrund-Helligkeit (Median am Rand)
+    try { const car = await kiMask(cv, prog); ground = heroKiApply(d, w, h, car, bgL); ki = true; }
+    catch (e) { console.warn('KI-Freistellen', e); heroFloodBg(d, w, h, bgL); }
     cx.putImageData(id, 0, 0);
   }
-  let x0 = w, y0 = h, x1 = -1, y1 = -1, ground = -1;
-  for (let y = 0; y < h; y++) { let full = 0; for (let x = 0; x < w; x++) { const a = d[(y * w + x) * 4 + 3]; if (a > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (a > 250) full++; } if (full > w * 0.02) ground = y; }
+  prog('');
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) { let full = 0; for (let x = 0; x < w; x++) { const a = d[(y * w + x) * 4 + 3]; if (a > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (a > 250) full++; } if (!ki && full > w * 0.02) ground = y; }
   if (x1 < 0) throw new Error('leer');
   const cw = x1 - x0 + 1, ch = y1 - y0 + 1, o = document.createElement('canvas'); o.width = cw; o.height = ch; o.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch);
   let q = 0.86, u = o.toDataURL('image/webp', q); while (u.length > 700000 && q > 0.5) { q -= 0.08; u = o.toDataURL('image/webp', q); }
   if (!u.startsWith('data:image/webp')) u = o.toDataURL('image/png');
-  return { d: u, aspect: +(cw / ch).toFixed(4), extra: +Math.max(0, (y1 - Math.max(ground, y0)) / ch).toFixed(4) };
+  return { d: u, ki: removeBg && !hasAlpha ? ki : null, aspect: +(cw / ch).toFixed(4), extra: +Math.max(0, (y1 - Math.max(ground, y0)) / ch).toFixed(4) };
 }
 const heroFetching = {};
 function heroImgFetch(id) {
@@ -101,8 +158,9 @@ function heroThRender() {
     return `<li class="py-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${isNew ? 'Neues Themen-Bild' : esc(t.name)}</p>
       <div class="mt-2 flex items-center gap-3">${img ? `<img src="${img}" alt="Vorschau" class="h-20 w-32 shrink-0 rounded-xl bg-slate-900 object-contain p-1">` : `<span class="flex h-20 w-32 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-xs text-slate-400 dark:border-slate-700">kein Bild</span>`}
         ${own ? `<div class="min-w-0 flex-1"><label class="inline-block cursor-pointer ${thBtn} bg-slate-100 dark:bg-slate-800">${img ? 'Bild ersetzen' : 'Bild wählen'}<input id="th-file" type="file" accept="image/*" class="hidden"></label>
-          <label class="mt-1.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input id="th-rmbg" type="checkbox" checked class="h-4 w-4 accent-emerald-600">Weißen Hintergrund entfernen</label>
-          <p class="mt-0.5 text-left text-[11px] text-slate-500 dark:text-slate-400">Vorschau auf dunklem Grund. Bilder mit durchsichtigem Hintergrund bleiben unverändert.</p></div>` : ''}</div>
+          <label class="mt-1.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input id="th-rmbg" type="checkbox" checked class="h-4 w-4 accent-emerald-600">Hintergrund entfernen (KI)</label>
+          <p id="th-prog" role="status" class="mt-0.5 hidden text-left text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"></p>
+          <p class="mt-0.5 text-left text-[11px] text-slate-500 dark:text-slate-400">Vorschau auf dunklem Grund. Beim ersten Mal lädt die KI einmalig ca. 44 MB (am besten im WLAN). Bilder mit durchsichtigem Hintergrund bleiben unverändert.</p></div>` : ''}</div>
       ${own ? `<label class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Titel<input id="th-name" type="text" maxlength="30" value="${esc(t ? t.name : '')}" placeholder="z. B. Frühling" class="${thIn}"></label>` : ''}
       <div class="mt-2 grid grid-cols-2 gap-2"><label class="text-xs text-slate-500 dark:text-slate-400">Von<input id="th-from" type="date" value="${t ? mdToDate(t.from) : ''}" class="${thIn}"></label>
       <label class="text-xs text-slate-500 dark:text-slate-400">Bis<input id="th-to" type="date" value="${t ? mdToDate(t.to) : ''}" class="${thIn}"></label></div>
@@ -159,7 +217,10 @@ async function heroThSubmit(id) {
     });
     box.addEventListener('change', async (e) => {
       if (e.target.id === 'th-file' || e.target.id === 'th-rmbg') { const f = $('th-file').files[0] || (heroNew && heroNew.file); if (!f) return;
-        try { heroNew = { ...(await heroPrepImg(f, $('th-rmbg').checked)), file: f }; heroThErr = ''; } catch (er) { heroThErr = 'Bild konnte nicht gelesen werden.'; }
+        const prog = (t) => { const el = $('th-prog'); if (el) { el.textContent = t; el.classList.toggle('hidden', !t); } };
+        box.querySelectorAll('[data-thsave],#th-file,#th-rmbg').forEach(x => x.disabled = true); prog('Bild wird vorbereitet …');
+        try { heroNew = { ...(await heroPrepImg(f, $('th-rmbg').checked, prog)), file: f }; heroThErr = ''; if (heroNew.ki === false) appNote('KI nicht erreichbar – einfaches Freistellen verwendet (Schnee/helle Teile können fehlen).'); }
+        catch (er) { heroThErr = 'Bild konnte nicht gelesen werden.'; }
         heroThRender(); return; }
       if (e.target.matches('[data-thsnow]')) { setQuickSetting('heroSnowOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       const on = e.target.closest('[data-thon]'); if (!on) return; const list = heroThCfg(), t = list.find(x => x.id === on.dataset.thon); t.off = !on.checked;
