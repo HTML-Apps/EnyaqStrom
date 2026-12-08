@@ -1,11 +1,13 @@
 /* =====================================================================
    Themen-Bilder für das ERSTE Start-Bild (nur Enyaq; die übrigen Bilder, z. B. die Heckansicht, bleiben normal):
-   1) Themen mit Zeitraum (`HERO_PICS`, jährlich wiederkehrend, Zeitraum je Thema einstellbar unter Einstellungen › Startseite ›
-      Bilder-Karussell, `settings.heroTh` = {id: {from:'MM-TT', to:'MM-TT', off}} nur Abweichungen; Zeiträume dürfen sich nicht überschneiden)
-   2) sonst Schnee/Eis (schnee1.webp), wenn heute amtlich (DWD, Zwischenspeicher `enyaq.dwd`) Glätte/Glatteis/Frost/Schnee gilt
-      (abschaltbar `settings.heroSnowOff`).
-   Das gewählte Bild ersetzt `imgs[0]` in initCarousel (nach der eigenen Reihenfolge). `enyaq.hero1` = {d: Tag, src} → das Früh-Skript
-   in index.html setzt damit das erste Bild am selben Tag ohne Flackern. Neue Themen: Eintrag in HERO_PICS (Bild per tools/enyaq_schnee.py).
+   1) Themen mit Zeitraum (jährlich wiederkehrend, keine Überschneidungen):
+      – eingebaut `HERO_PICS` (Weihnachten, Silvester; Bild im Repo), Abweichungen in `settings.heroTh` = {id: {from, to, off}}
+      – eigene, hochgeladene `settings.heroPics` = [{id, name, from, to, off, v, aspect, extra}] (in SYNC_SET_KEYS);
+        Bild je Thema privat in der Cloud `settings/timg_hero_<id>` {v, d} (cloud.setTireImg) + Zwischenspeicher `enyaq.himg.<id>` {v, d}.
+        Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, weißer/heller Hintergrund vom Rand her weg (Schatten bleibt als
+        Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
+   2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
+   Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
    ===================================================================== */
 const HERO_PICS = [
   { id: 'xmas', name: 'Weihnachten', src: '/Bilder/Enyaq/hero/weihnachten.webp', aspect: 1.4706, extra: 0.0435, from: '12-20', to: '12-30' },
@@ -15,8 +17,12 @@ const HERO_SNOW1 = { name: 's1', src: '/Bilder/Enyaq/hero/schnee1.webp', aspect:
 const mdOf = (d) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const mdIn = (md, from, to) => from <= to ? md >= from && md <= to : md >= from || md <= to;   // über den Jahreswechsel: 12-31 … 01-01
 const mdTxt = (md) => md ? md.slice(3) + '.' + md.slice(0, 2) + '.' : '–';
-function heroThCfg() { const s = (getSettings().heroTh) || {};
-  return HERO_PICS.map(t => { const o = s[t.id] || {}; return { ...t, from: o.from || t.from, to: o.to || t.to, off: !!o.off }; }); }
+const himgLocal = (id) => { try { return JSON.parse(localStorage.getItem('enyaq.himg.' + id) || 'null'); } catch (e) { return null; } };
+function heroThCfg() {
+  const s = getSettings(), o = s.heroTh || {}, own = Array.isArray(s.heroPics) ? s.heroPics : [];
+  return HERO_PICS.map(t => { const x = o[t.id] || {}; return { ...t, from: x.from || t.from, to: x.to || t.to, off: !!x.off, own: false }; })
+    .concat(own.map(t => { const l = himgLocal(t.id); return { ...t, own: true, off: !!t.off, src: l && l.v === t.v ? l.d : '' }; }));
+}
 function heroThemeNow(d = new Date()) { const md = mdOf(d); return heroThCfg().find(t => !t.off && mdIn(md, t.from, t.to)) || null; }
 const xmasNow = (d) => (heroThemeNow(d) || {}).id === 'xmas', nyeNow = (d) => (heroThemeNow(d) || {}).id === 'nye';
 function snowNow() {
@@ -28,14 +34,46 @@ function snowNow() {
 function snowApply(imgs) {
   window.heroTheme = null;
   if (CAR_HERO[carProf().key] || !imgs.length) return;
-  const th = heroThemeNow(), m = th ? { name: th.id, src: th.src, aspect: th.aspect, extra: th.extra, noHd: true } : snowNow() ? { ...HERO_SNOW1 } : null;
+  let th = heroThemeNow(); if (th && !th.src) { heroImgFetch(th.id); th = null; }   // eigenes Bild noch nicht auf diesem Gerät → erst nach dem Laden (nächstes Öffnen)
+  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : snowNow() ? { ...HERO_SNOW1 } : null;
   if (m) { imgs[0] = m; window.heroTheme = th ? th.id : 'snow'; }
-  try { save('enyaq.hero1', { d: mdOf(new Date()), src: m ? m.src : '' }); } catch (e) { }
+  try { save('enyaq.hero1', { d: mdOf(new Date()), src: m ? (th && th.own ? 'himg:' + th.id : m.src) : '' }); } catch (e) { }
 }
 
-/* ---------- Einstellungen › Startseite › Bilder-Karussell: Zeiträume der Themen-Bilder ---------- */
-let heroThEdit = null, heroThErr = '';
-/* Tage im Jahr (Schaltjahr, damit 29.2. geht) je Zeitraum → Überschneidung finden */
+/* ---------- eigenes Bild: aufbereiten, hochladen, holen ---------- */
+async function heroPrepImg(file, removeBg) {
+  const bmp = await createImageBitmap(file), sc = Math.min(1, 1100 / bmp.width), w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
+  const id = cx.getImageData(0, 0, w, h), d = id.data, N = w * h, L = (i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3, sat = (i) => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) - Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+  let hasAlpha = false; for (let i = 0; i < N; i += 7) if (d[i * 4 + 3] < 245) { hasAlpha = true; break; }
+  if (removeBg && !hasAlpha) {
+    const edge = []; for (let x = 0; x < w; x += 4) edge.push(L(x), L((h - 1) * w + x)); for (let y = 0; y < h; y += 4) edge.push(L(y * w), L(y * w + w - 1));
+    edge.sort((a, b) => a - b); const bgL = edge[Math.floor(edge.length / 2)], stop = bgL - 95;   // Hintergrund-Helligkeit (Median am Rand); dunkler als bg−95 = Auto
+    const seen = new Uint8Array(N), q = []; for (let x = 0; x < w; x++) q.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) q.push(y * w, y * w + w - 1);
+    while (q.length) { const i = q.pop(); if (seen[i]) continue; seen[i] = 1; const l = L(i); if (l < stop || sat(i) > 26) continue;
+      const a = Math.max(0, Math.min(1, (bgL - 4 - l) / (bgL * 0.9))) * 1.15; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0; d[i * 4 + 3] = Math.round(Math.min(1, a) * 255);   // Schatten = Schwarz, Deckkraft nach Dunkelheit
+      const x = i % w, y = (i / w) | 0; if (x > 0) q.push(i - 1); if (x < w - 1) q.push(i + 1); if (y > 0) q.push(i - w); if (y < h - 1) q.push(i + w); }
+    cx.putImageData(id, 0, 0);
+  }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1, ground = -1;
+  for (let y = 0; y < h; y++) { let full = 0; for (let x = 0; x < w; x++) { const a = d[(y * w + x) * 4 + 3]; if (a > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (a > 250) full++; } if (full > w * 0.02) ground = y; }
+  if (x1 < 0) throw new Error('leer');
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, o = document.createElement('canvas'); o.width = cw; o.height = ch; o.getContext('2d').drawImage(cv, x0, y0, cw, ch, 0, 0, cw, ch);
+  let q = 0.86, u = o.toDataURL('image/webp', q); while (u.length > 700000 && q > 0.5) { q -= 0.08; u = o.toDataURL('image/webp', q); }
+  if (!u.startsWith('data:image/webp')) u = o.toDataURL('image/png');
+  return { d: u, aspect: +(cw / ch).toFixed(4), extra: +Math.max(0, (y1 - Math.max(ground, y0)) / ch).toFixed(4) };
+}
+const heroFetching = {};
+function heroImgFetch(id) {
+  if (heroFetching[id] || !(window.cloud && cloud.getTireImg && cloud.isSignedIn && cloud.isSignedIn())) return; heroFetching[id] = 1;
+  cloud.getTireImg('hero_' + id).then(c => { if (c && c.d) { try { localStorage.setItem('enyaq.himg.' + id, JSON.stringify({ v: c.v, d: c.d })); } catch (e) { } try { heroThRender(); } catch (e) { } } }).catch(() => { }).finally(() => { heroFetching[id] = 0; });
+}
+/* nach dem Cloud-Abgleich fehlende eigene Bilder holen */
+{ const oc = window.onCloudPrefs; window.onCloudPrefs = function () { const r = oc && oc.apply(this, arguments);
+  setTimeout(() => { try { heroThCfg().filter(t => t.own && !t.src).forEach(t => heroImgFetch(t.id)); heroThRender(); } catch (e) { } }, 800); return r; }; }
+
+/* ---------- Einstellungen › Startseite › Bilder-Karussell: Themen-Bilder ---------- */
+let heroThEdit = null, heroThErr = '', heroNew = null;   // heroNew = aufbereitetes Bild im Editor {d, aspect, extra, file}
 function heroThDays(from, to) { const out = new Set(); for (let d = new Date(2024, 0, 1); d.getFullYear() === 2024; d.setDate(d.getDate() + 1)) { const md = mdOf(d); if (mdIn(md, from, to)) out.add(md); } return out; }
 function heroThCheck(list) {
   const on = list.filter(t => !t.off);
@@ -48,45 +86,81 @@ function heroThCheck(list) {
 }
 function heroThSave(list) {
   const err = heroThCheck(list); if (err) return err;
-  const o = {}; list.forEach(t => { const d = HERO_PICS.find(x => x.id === t.id); if (t.from !== d.from || t.to !== d.to || t.off) o[t.id] = { from: t.from, to: t.to, off: t.off || undefined }; });
-  setQuickSetting('heroTh', Object.keys(o).length ? o : undefined); try { carOrdDirty = true; } catch (e) { } return '';
+  const o = {}; list.filter(t => !t.own).forEach(t => { const d = HERO_PICS.find(x => x.id === t.id); if (t.from !== d.from || t.to !== d.to || t.off) o[t.id] = { from: t.from, to: t.to, off: t.off || undefined }; });
+  const own = list.filter(t => t.own).map(t => ({ id: t.id, name: t.name, from: t.from, to: t.to, off: t.off || undefined, v: t.v, aspect: t.aspect, extra: t.extra }));
+  setQuickSetting('heroTh', Object.keys(o).length ? o : undefined); setQuickSetting('heroPics', own.length ? own : undefined);
+  try { carOrdDirty = true; } catch (e) { } return '';
 }
-const mdToDate = (md) => { const y = new Date().getFullYear(); return y + '-' + md; };
+const mdToDate = (md) => new Date().getFullYear() + '-' + md;
+const thIn = 'mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 text-sm text-slate-900 dark:text-white';
+const thBtn = 'rounded-xl px-3 py-2 text-[13px] font-semibold';
 function heroThRender() {
   const box = $('hero-th'); if (!box) return; const list = heroThCfg(), now = heroThemeNow(), sOff = !!getSettings().heroSnowOff;
-  const row = (t) => { const ed = heroThEdit === t.id;
-    return `<li class="py-2.5 ${ed ? '' : 'flex items-center gap-3'}">${ed ? '' : `<img src="${t.src}" alt="" class="h-9 w-14 shrink-0 object-contain" loading="lazy">
-      <div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">${esc(t.name)}${now && now.id === t.id ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
-      <button type="button" data-thed="${t.id}" class="text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${mdTxt(t.from)} – ${mdTxt(t.to)} ✎</button></div>
-      <input type="checkbox" data-thon="${t.id}" aria-label="${esc(t.name)} anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${t.off ? '' : ' checked'}>`}
-      ${ed ? `<div class="flex items-center gap-3"><img src="${t.src}" alt="" class="h-9 w-14 shrink-0 object-contain"><p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${esc(t.name)}</p></div>
-      <div class="mt-2 grid grid-cols-2 gap-2"><label class="text-xs text-slate-500 dark:text-slate-400">Von<input id="th-from" type="date" value="${mdToDate(t.from)}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 text-sm text-slate-900 dark:text-white"></label>
-      <label class="text-xs text-slate-500 dark:text-slate-400">Bis<input id="th-to" type="date" value="${mdToDate(t.to)}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 text-sm text-slate-900 dark:text-white"></label></div>
-      <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Das Jahr spielt keine Rolle – gilt jedes Jahr. „Bis“ vor „Von“ = über den Jahreswechsel.</p>
+  const thumb = (src) => src ? `<img src="${src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy">` : `<span class="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">lädt …</span>`;
+  const editor = (t) => { const isNew = !t, own = !t || t.own, def = t && !t.own ? HERO_PICS.find(x => x.id === t.id) : null, img = heroNew ? heroNew.d : t && t.src;
+    return `<li class="py-3"><p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${isNew ? 'Neues Themen-Bild' : esc(t.name)}</p>
+      <div class="mt-2 flex items-center gap-3">${img ? `<img src="${img}" alt="Vorschau" class="h-20 w-32 shrink-0 rounded-xl bg-slate-900 object-contain p-1">` : `<span class="flex h-20 w-32 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-xs text-slate-400 dark:border-slate-700">kein Bild</span>`}
+        ${own ? `<div class="min-w-0 flex-1"><label class="inline-block cursor-pointer ${thBtn} bg-slate-100 dark:bg-slate-800">${img ? 'Bild ersetzen' : 'Bild wählen'}<input id="th-file" type="file" accept="image/*" class="hidden"></label>
+          <label class="mt-1.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input id="th-rmbg" type="checkbox" checked class="h-4 w-4 accent-emerald-600">Weißen Hintergrund entfernen</label>
+          <p class="mt-0.5 text-left text-[11px] text-slate-500 dark:text-slate-400">Vorschau auf dunklem Grund. Bilder mit durchsichtigem Hintergrund bleiben unverändert.</p></div>` : ''}</div>
+      ${own ? `<label class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Titel<input id="th-name" type="text" maxlength="30" value="${esc(t ? t.name : '')}" placeholder="z. B. Frühling" class="${thIn}"></label>` : ''}
+      <div class="mt-2 grid grid-cols-2 gap-2"><label class="text-xs text-slate-500 dark:text-slate-400">Von<input id="th-from" type="date" value="${t ? mdToDate(t.from) : ''}" class="${thIn}"></label>
+      <label class="text-xs text-slate-500 dark:text-slate-400">Bis<input id="th-to" type="date" value="${t ? mdToDate(t.to) : ''}" class="${thIn}"></label></div>
+      <p class="mt-1 text-left text-[11px] text-slate-500 dark:text-slate-400">Das Jahr spielt keine Rolle – gilt jedes Jahr. „Bis“ vor „Von“ = über den Jahreswechsel.</p>
       ${heroThErr ? `<p role="alert" class="mt-2 rounded-xl bg-red-50 dark:bg-red-950/50 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">${esc(heroThErr)}</p>` : ''}
-      <div class="mt-2 flex flex-wrap gap-2"><button type="button" data-thsave="${t.id}" class="rounded-xl bg-emerald-600 px-3 py-2 text-[13px] font-semibold text-white">Speichern</button>
-      <button type="button" data-thcancel class="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200">Abbrechen</button>
-      <button type="button" data-thdef="${t.id}" class="rounded-xl px-3 py-2 text-[13px] font-semibold text-slate-500 dark:text-slate-400">Standard (${mdTxt(HERO_PICS.find(x => x.id === t.id).from)} – ${mdTxt(HERO_PICS.find(x => x.id === t.id).to)})</button></div>` : ''}</li>`; };
+      <div class="mt-2 flex flex-wrap gap-2"><button type="button" data-thsave="${t ? t.id : 'new'}" class="${thBtn} bg-emerald-600 text-white">Speichern</button>
+      <button type="button" data-thcancel class="${thBtn} bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Abbrechen</button>
+      ${def ? `<button type="button" data-thdef="${t.id}" class="${thBtn} text-slate-500 dark:text-slate-400">Standard (${mdTxt(def.from)} – ${mdTxt(def.to)})</button>` : ''}
+      ${t && t.own ? `<button type="button" data-thdel="${t.id}" class="${thBtn} ml-auto text-red-600 dark:text-red-400">Löschen</button>` : ''}</div></li>`; };
+  const row = (t) => heroThEdit === t.id ? editor(t) : `<li class="flex items-center gap-3 py-2.5">${thumb(t.src)}
+      <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800 dark:text-slate-100">${esc(t.name)}${now && now.id === t.id ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
+      <button type="button" data-thed="${t.id}" class="text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${mdTxt(t.from)} – ${mdTxt(t.to)} ✎</button></div>
+      <input type="checkbox" data-thon="${t.id}" aria-label="${esc(t.name)} anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${t.off ? '' : ' checked'}></li>`;
+  const keep = box.dataset.ed === String(heroThEdit) ? ['th-name', 'th-from', 'th-to', 'th-rmbg'].map(k => $(k) && [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]).filter(Boolean) : [];   // Eingaben im offenen Editor behalten
+  box.dataset.ed = String(heroThEdit);
   box.innerHTML = `<p class="text-sm font-medium text-slate-700 dark:text-slate-300">Themen-Bilder (erstes Bild)</p>
-    <p class="text-left text-xs text-slate-500 dark:text-slate-400">Ersetzen in ihrem Zeitraum das erste Bild auf Start, die übrigen Bilder bleiben. Zeiträume dürfen sich nicht überschneiden.</p>
-    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${list.map(row).join('')}
-    <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-9 w-14 shrink-0 object-contain" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
+    <p class="text-left text-xs text-slate-500 dark:text-slate-400">Ersetzen in ihrem Zeitraum das erste Bild auf Start, die übrigen Bilder bleiben. Zeiträume dürfen sich nicht überschneiden. Eigene Bilder liegen privat in deinem Konto.</p>
+    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => x.from.localeCompare(y.from)).map(row).join('')}
+    ${heroThEdit === 'new' ? editor(null) : ''}
+    <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
       <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch bei DWD-Warnung Glätte/Frost/Schnee, wenn kein Thema gilt</p></div>
-      <input type="checkbox" data-thsnow aria-label="Schnee-Bild bei Warnung anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${sOff ? '' : ' checked'}></li></ul>`;
+      <input type="checkbox" data-thsnow aria-label="Schnee-Bild bei Warnung anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${sOff ? '' : ' checked'}></li></ul>
+    ${heroThEdit ? '' : `<button type="button" data-thadd class="mt-1 w-full rounded-xl border-2 border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">+ Themen-Bild hinzufügen</button>`}`;
+  keep.forEach(([k, v]) => { const el = $(k); if (el) el.type === 'checkbox' ? el.checked = v : el.value = v; });
+}
+async function heroThSubmit(id) {
+  const list = heroThCfg(), isNew = id === 'new', t = isNew ? { id: 'h' + Date.now().toString(36), own: true, off: false } : list.find(x => x.id === id);
+  const f = $('th-from').value, to = $('th-to').value; if (!f || !to) return 'Bitte „Von“ und „Bis“ eintragen.';
+  t.from = f.slice(5); t.to = to.slice(5);
+  if (t.own) { const n = ($('th-name').value || '').trim(); if (!n) return 'Bitte einen Titel eintragen.'; t.name = n;
+    if (!heroNew && !t.src) return 'Bitte ein Bild wählen.'; }
+  if (isNew) list.push(t);
+  const chk = heroThCheck(list); if (chk) return chk;
+  if (heroNew) { t.v = Date.now(); t.aspect = heroNew.aspect; t.extra = heroNew.extra;
+    try { localStorage.setItem('enyaq.himg.' + t.id, JSON.stringify({ v: t.v, d: heroNew.d })); } catch (e) { return 'Bild zu groß für den Gerätespeicher.'; }
+    try { if (window.cloud && cloud.setTireImg && cloud.isSignedIn()) await cloud.setTireImg('hero_' + t.id, { v: t.v, d: heroNew.d }); else appNote('Bild nur auf diesem Gerät – zum Hochladen anmelden'); }
+    catch (e) { appNote('Bild konnte nicht hochgeladen werden – nur auf diesem Gerät gespeichert'); try { syncErr(e); } catch (er) { } } }
+  return heroThSave(list) || (appNote((t.name || '') + ': ' + mdTxt(t.from) + ' – ' + mdTxt(t.to) + ' gespeichert – gilt ab dem nächsten Öffnen von Start.'), '');
 }
 { const box = $('hero-th');
   if (box) {
-    box.addEventListener('click', (e) => {
-      const ed = e.target.closest('[data-thed]'); if (ed) { heroThEdit = ed.dataset.thed; heroThErr = ''; heroThRender(); return; }
-      if (e.target.closest('[data-thcancel]')) { heroThEdit = null; heroThErr = ''; heroThRender(); return; }
-      const sv = e.target.closest('[data-thsave], [data-thdef]'); if (!sv) return;
-      const id = sv.dataset.thsave || sv.dataset.thdef, list = heroThCfg(), t = list.find(x => x.id === id), d = HERO_PICS.find(x => x.id === id);
-      if (sv.dataset.thdef) { t.from = d.from; t.to = d.to; }
-      else { const f = $('th-from').value, to = $('th-to').value; if (!f || !to) { heroThErr = 'Bitte „Von“ und „Bis“ eintragen.'; heroThRender(); return; } t.from = f.slice(5); t.to = to.slice(5); }
-      const err = heroThSave(list); if (err) { heroThErr = err; heroThRender(); return; }
-      heroThEdit = null; heroThErr = ''; heroThRender(); appNote(t.name + ': ' + mdTxt(t.from) + ' – ' + mdTxt(t.to) + ' gespeichert – gilt ab dem nächsten Öffnen von Start.');
+    box.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-thadd]')) { heroThEdit = 'new'; heroThErr = ''; heroNew = null; heroThRender(); return; }
+      const ed = e.target.closest('[data-thed]'); if (ed) { heroThEdit = ed.dataset.thed; heroThErr = ''; heroNew = null; heroThRender(); return; }
+      if (e.target.closest('[data-thcancel]')) { heroThEdit = null; heroThErr = ''; heroNew = null; heroThRender(); return; }
+      const del = e.target.closest('[data-thdel]'); if (del) { const id = del.dataset.thdel, t = heroThCfg().find(x => x.id === id);
+        if (!(await ask(`„${t.name}“ samt Bild löschen?`, { title: 'Themen-Bild löschen', ok: 'Löschen', danger: true }))) return;
+        heroThSave(heroThCfg().filter(x => x.id !== id)); try { localStorage.removeItem('enyaq.himg.' + id); } catch (er) { } try { if (window.cloud && cloud.delTireImg) cloud.delTireImg('hero_' + id); } catch (er) { }
+        heroThEdit = null; heroThRender(); return; }
+      const df = e.target.closest('[data-thdef]'); if (df) { const d = HERO_PICS.find(x => x.id === df.dataset.thdef); $('th-from').value = mdToDate(d.from); $('th-to').value = mdToDate(d.to); return; }
+      const sv = e.target.closest('[data-thsave]'); if (!sv) return; sv.disabled = true; sv.textContent = 'Speichert …';
+      const err = await heroThSubmit(sv.dataset.thsave); if (err) { heroThErr = err; heroThRender(); return; }
+      heroThEdit = null; heroThErr = ''; heroNew = null; heroThRender();
     });
-    box.addEventListener('change', (e) => {
+    box.addEventListener('change', async (e) => {
+      if (e.target.id === 'th-file' || e.target.id === 'th-rmbg') { const f = $('th-file').files[0] || (heroNew && heroNew.file); if (!f) return;
+        try { heroNew = { ...(await heroPrepImg(f, $('th-rmbg').checked)), file: f }; heroThErr = ''; } catch (er) { heroThErr = 'Bild konnte nicht gelesen werden.'; }
+        heroThRender(); return; }
       if (e.target.matches('[data-thsnow]')) { setQuickSetting('heroSnowOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       const on = e.target.closest('[data-thon]'); if (!on) return; const list = heroThCfg(), t = list.find(x => x.id === on.dataset.thon); t.off = !on.checked;
       const err = heroThSave(list); if (err) { on.checked = false; appNote(err); return; } heroThRender();
