@@ -41,10 +41,10 @@ function snowApply(imgs) {
 }
 
 /* ---------- eigenes Bild: aufbereiten, hochladen, holen ---------- */
-/* KI-Freistellen (wie tools/enyaq_schnee.py white_bg, dort mit rembg): IS-Net (Apache-2.0) uint8, onnx-community/ISNet-ONNX, im Browser über
+/* KI-Freistellen (wie tools/enyaq_schnee.py white_bg, dort mit rembg): IS-Net (Apache-2.0, Export aus rembg) uint8, eigene Datei `ki/isnet-q8.onnx` (siehe ki/LIESMICH.md), im Browser über
    onnxruntime-web (WASM, nur bei Bedarf von jsDelivr geladen). Modell einmalig ~44 MB → Cache Storage `ki-modell` (nicht „enyaq-…“, sonst löscht
    der Service Worker es bei jeder neuen Version). Ohne Netz/Fehler → einfaches Verfahren `heroFloodBg`. */
-const KI_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/', KI_MODEL = 'https://huggingface.co/onnx-community/ISNet-ONNX/resolve/main/onnx/model_quantized.onnx';
+const KI_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/', KI_MODEL = '/ki/isnet-q8.onnx';
 let kiSess = null;
 async function kiLoad(prog) {
   if (kiSess) return kiSess;
