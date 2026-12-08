@@ -37,7 +37,7 @@ function dwdBadges() {
     const hit = al.filter(a => new Date(a.on) < d1 && (!a.off || new Date(a.off) > d0)).sort((a, b) => (DWD_SEV[b.sev] || DWD_SEV.minor).n - (DWD_SEV[a.sev] || DWD_SEV.minor).n);
     if (!hit.length) return; const a = hit[0], sv = DWD_SEV[a.sev] || DWD_SEV.minor, sh = dwdShort(a.ev);
     el.style.boxShadow = 'inset 0 0 0 1.5px ' + sv.c;
-    wxoBadgeBox(el).insertAdjacentHTML('beforeend', `<button type="button" data-dwdb="${el.dataset.wd}" aria-label="Amtliche Warnung: ${esc(a.ev)} – Details" class="order-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none shadow-sm active:scale-95 transition ${a.sev === 'minor' || a.sev === 'moderate' ? 'text-slate-900' : 'text-white'}" style="background:${sv.c}"><span aria-hidden="true">⚠</span>${esc(sh)}</button>`);
+    wxoBadgeBox(el).insertAdjacentHTML('beforeend', `<button type="button" data-dwdb="${el.dataset.wd}" aria-label="Amtliche Warnung: ${esc(a.ev)} – Details" class="order-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full py-0.5 pl-1 pr-1.5 text-[10px] font-bold leading-none shadow-sm active:scale-95 transition text-slate-900" style="background:${sv.c}"><span aria-hidden="true">⚠</span>${esc(sh)}</button>`);
   });
 }
 /* Erklärung: alle Warnungen eines Tages (Badge, `key` = Datum) bzw. eine einzelne (Banner, `key` = Kennung), schwerste zuerst */
