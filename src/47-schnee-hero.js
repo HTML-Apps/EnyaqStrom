@@ -8,6 +8,7 @@
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
    Regel-Themen (`rule`, `HERO_RULES`): Advent nur an den vier Adventssonntagen (`adventSundays`), Fasching Weiberfastnacht–Aschermittwoch (`easterSun` − 52 … − 46), Ostern Karfreitag–Ostermontag (− 2 … + 1);
    an ihren Tagen vor allen festen Themen (4. Advent kann in Weihnachten fallen), keine Überschneidungsprüfung.
+   2a) Wetterbilder `HERO_WX` in Rangfolge (Gewitter …), abschaltbar `settings.heroWxOff`.
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
    3) sonst Regen (regen.webp), wenn für heute Regen vorhergesagt ist (`rainNow`, abschaltbar `settings.heroRainOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
@@ -74,14 +75,27 @@ function snowNow() {
   const c = (typeof dwdData !== 'undefined' && dwdData) || load('enyaq.dwd', null), now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return ((c && c.alerts) || []).some(a => /GLÄTTE|GLATTEIS|FROST|SCHNEE/i.test(a.ev || '') && (!a.on || new Date(a.on) < end) && (!a.off || new Date(a.off) > now));
 }
+/* Weitere Wetterbilder (vor Schnee & Eis, in Rangfolge). Abschalten je Bild: settings.heroWxOff = {id: true} (in SYNC_SET_KEYS).
+   dwdToday(re): zwischengespeicherte DWD-Warnung, deren Ereignis passt und die heute gilt. wxToday(): Tages-Vorhersage (enyaq.wxo4F). */
+function dwdToday(re) {
+  const c = (typeof dwdData !== 'undefined' && dwdData) || load('enyaq.dwd', null), now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return ((c && c.alerts) || []).some(a => re.test(a.ev || '') && (!a.on || new Date(a.on) < end) && (!a.off || new Date(a.off) > now));
+}
+const wxToday = () => { const c = load(KEY_WXO + 'F', null); return (c && c.days || []).find(x => x.d === wxIso(new Date())) || null; };
+const HERO_WX = [
+  { id: 'thu', name: 'Gewitter', src: '/Bilder/Enyaq/hero/gewitter.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Gewitter-Vorhersage oder DWD-Warnung Gewitter für heute',
+    now: () => { const t = wxToday(); return (t && +t.w >= 95) || dwdToday(/GEWITTER/i); } },
+];
+const heroWxOn = (w) => !(getSettings().heroWxOff || {})[w.id];
 /* aus initCarousel (src/05) nach der eigenen Reihenfolge: nur das erste Bild tauschen */
 function snowApply(imgs) {
   window.heroTheme = null;
   if (CAR_HERO[carProf().key] || !imgs.length) return;
   let th = heroThemeNow(); if (th && !th.src) { heroImgFetch(th.id); th = null; }   // eigenes Bild noch nicht auf diesem Gerät → erst nach dem Laden (nächstes Öffnen)
-  const snow = !th && snowNow(), rain = !th && !snow && rainNow();
-  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : snow ? { ...HERO_SNOW1 } : rain ? { ...HERO_RAIN } : null;
-  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : snow ? 'snow' : 'rain'; }
+  const wx = !th && HERO_WX.find(w => heroWxOn(w) && w.now());
+  const snow = !th && !wx && snowNow(), rain = !th && !wx && !snow && rainNow();
+  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : wx ? { name: wx.id, src: wx.src, aspect: wx.aspect, extra: wx.extra, noHd: true } : snow ? { ...HERO_SNOW1 } : rain ? { ...HERO_RAIN } : null;
+  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : wx ? wx.id : snow ? 'snow' : 'rain'; }
   try { save('enyaq.hero1', { d: mdOf(new Date()), src: m ? (th && th.own ? 'himg:' + th.id : m.src) : '' }); } catch (e) { }
 }
 
@@ -227,6 +241,9 @@ function heroThRender() {
     <p class="text-left text-xs text-slate-500 dark:text-slate-400">Ersetzen in ihrem Zeitraum das erste Bild auf Start, die übrigen Bilder bleiben. Zeiträume dürfen sich nicht überschneiden. Eigene Bilder liegen privat in deinem Konto.</p>
     <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => heroSortKey(x).localeCompare(heroSortKey(y))).map(row).join('')}
     ${heroThEdit === 'new' ? editor(null) : ''}
+    ${HERO_WX.map(w => `<li class="flex items-center gap-3 py-2.5"><img src="${w.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">${esc(w.name)}${window.heroTheme === w.id ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
+      <p class="text-left text-xs text-slate-500 dark:text-slate-400">${w.desc}, wenn kein Thema gilt</p></div>
+      <input type="checkbox" data-thwx="${w.id}" aria-label="${esc(w.name)}-Bild anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${heroWxOn(w) ? ' checked' : ''}></li>`).join('')}
     <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
       <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch bei DWD-Warnung Glätte/Frost/Schnee, wenn kein Thema gilt</p></div>
       <input type="checkbox" data-thsnow aria-label="Schnee-Bild bei Warnung anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${sOff ? '' : ' checked'}></li>
@@ -272,6 +289,8 @@ async function heroThSubmit(id) {
         try { heroNew = { ...(await heroPrepImg(f, $('th-rmbg').checked, prog)), file: f }; heroThErr = ''; if (heroNew.ki === false) appNote('KI nicht erreichbar – einfaches Freistellen verwendet (Schnee/helle Teile können fehlen).'); }
         catch (er) { heroThErr = 'Bild konnte nicht gelesen werden.'; }
         heroThRender(); return; }
+      if (e.target.matches('[data-thwx]')) { const o = { ...(getSettings().heroWxOff || {}) }; if (e.target.checked) delete o[e.target.dataset.thwx]; else o[e.target.dataset.thwx] = true;
+        setQuickSetting('heroWxOff', Object.keys(o).length ? o : undefined); try { carOrdDirty = true; } catch (er) { } return; }
       if (e.target.matches('[data-thrain]')) { setQuickSetting('heroRainOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       if (e.target.matches('[data-thsnow]')) { setQuickSetting('heroSnowOff', e.target.checked ? undefined : true); try { carOrdDirty = true; } catch (er) { } return; }
       const on = e.target.closest('[data-thon]'); if (!on) return; const list = heroThCfg(), t = list.find(x => x.id === on.dataset.thon); t.off = !on.checked;
