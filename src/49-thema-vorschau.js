@@ -68,8 +68,13 @@ function thpBuild() {
   window.addEventListener('popstate', () => { if (!ov.classList.contains('hidden')) thpClose(true); });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!ov.classList.contains('hidden')) thpRender(); }, 80); });
 }
-function thpOpen(id) {
-  thpBuild(); thpList = thpItems(); thpIdx = Math.max(0, thpList.findIndex(x => x.id === id));
+/* Standard-Bilder des Karussells (Einstellungen › Startseite › Bilder-Karussell, `[data-thpc]` in src/33) in der eigenen Reihenfolge */
+function thpCarItems() {
+  const n = (() => { try { return carAutoN(); } catch (e) { return 6; } })();
+  return carOrdApply(carOrdBase()).filter(m => m.src).map((m, i) => ({ id: String(m.name), name: (i + 1) + '. ' + carOrdLabel(m, i), sub: i === 0 ? 'erstes Bild auf Start' : i < n ? 'wechselt automatisch' : 'nur per Wischen', img: m, kind: 'Karussell' }));
+}
+function thpOpen(id, car) {
+  thpBuild(); thpList = car ? thpCarItems() : thpItems(); thpIdx = Math.max(0, thpList.findIndex(x => x.id === id));
   $('thp-ov').classList.remove('hidden'); document.documentElement.style.overflow = 'hidden';
   try { history.pushState({ thp: 1 }, ''); } catch (e) { }
   thpRender(); setTimeout(() => { try { $('thp-ov').querySelector('[data-thpd="1"]').focus({ preventScroll: true }); } catch (e) { } }, 50);
@@ -79,4 +84,5 @@ function thpClose(fromPop) {
   ov.classList.add('hidden'); document.documentElement.style.overflow = '';
   if (!fromPop) try { if (history.state && history.state.thp) history.back(); } catch (e) { }
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-thpv]'); if (!b) return; e.preventDefault(); thpOpen(b.dataset.thpv); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-thpv]'); if (b) { e.preventDefault(); return thpOpen(b.dataset.thpv); }
+  const c = e.target.closest('[data-thpc]'); if (c) { e.preventDefault(); thpOpen(c.dataset.thpc, true); } });
