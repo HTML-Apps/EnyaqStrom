@@ -6,13 +6,15 @@
         Bild je Thema privat in der Cloud `settings/timg_hero_<id>` {v, d} (cloud.setTireImg) + Zwischenspeicher `enyaq.himg.<id>` {v, d}.
         Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, Hintergrund per KI (IS-Net im Browser, `kiMask`) + Weiß vom Rand weg (Schatten bleibt als
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
-   Advent (`rule: 'advent'`): nur an den vier Adventssonntagen (`adventSundays`), dort vor allen anderen Themen (4. Advent kann in Weihnachten fallen).
+   Regel-Themen (`rule`, `HERO_RULES`): Advent nur an den vier Adventssonntagen (`adventSundays`), Fasching Weiberfastnacht–Aschermittwoch (`easterSun` − 52 … − 46);
+   an ihren Tagen vor allen festen Themen (4. Advent kann in Weihnachten fallen), keine Überschneidungsprüfung.
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
    3) sonst Regen (regen.webp), wenn für heute Regen vorhergesagt ist (`rainNow`, abschaltbar `settings.heroRainOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
    ===================================================================== */
 const HERO_PICS = [
   { id: 'adv', name: 'Advent', src: '/Bilder/Enyaq/hero/advent.webp', aspect: 1.7176, extra: 0.0444, rule: 'advent' },   // nur an den 4 Adventssonntagen, hat an diesen Tagen Vorrang
+  { id: 'fas', name: 'Fasching', src: '/Bilder/Enyaq/hero/fasching.webp', aspect: 1.7176, extra: 0.0458, rule: 'fasching' },   // Weiberfastnacht … Aschermittwoch (aus Ostern berechnet)
   { id: 'xmas', name: 'Weihnachten', src: '/Bilder/Enyaq/hero/weihnachten.webp', aspect: 1.4706, extra: 0.0435, from: '12-20', to: '12-30' },
   { id: 'nye', name: 'Silvester', src: '/Bilder/Enyaq/hero/silvester.webp', aspect: 1.7176, extra: 0.0444, from: '12-31', to: '01-01' },
 ];
@@ -37,9 +39,26 @@ function heroThCfg() {
 /* Adventssonntage: 4. Advent = letzter Sonntag vor dem 25.12., die anderen je 7 Tage davor */
 function adventSundays(y) { const x = new Date(y, 11, 25); x.setDate(25 - (x.getDay() || 7)); return [21, 14, 7, 0].map(k => new Date(y, 11, x.getDate() - k)); }
 const isAdventSunday = (d) => adventSundays(d.getFullYear()).some(a => a.getMonth() === d.getMonth() && a.getDate() === d.getDate());
+/* Ostersonntag (Gregorianisch, anonymer Algorithmus); Fasching = Weiberfastnacht (Ostern − 52) … Aschermittwoch (Ostern − 46) */
+function easterSun(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+const dPlus = (x, n) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + n);
+const faschingRange = (y) => { const e = easterSun(y); return [dPlus(e, -52), dPlus(e, -46)]; };
+const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/* Regel-Themen: Tage werden je Jahr berechnet; an ihren Tagen Vorrang vor festen Zeiträumen */
+const HERO_RULES = {
+  advent: { hit: (d) => isAdventSunday(d), txt: () => 'Adventssonntage: ' + adventSundays(new Date().getFullYear()).map(a => a.getDate() + '.' + (a.getMonth() + 1) + '.').join(', ') },
+  fasching: { hit: (d) => { const [a, b] = faschingRange(d.getFullYear()), t = day0(d); return t >= a.getTime() && t <= b.getTime(); },
+    txt: () => { const n = new Date(); let y = n.getFullYear(); if (day0(n) > faschingRange(y)[1].getTime()) y++; const [a, b] = faschingRange(y), f = (x) => x.getDate() + '.' + (x.getMonth() + 1) + '.';
+      return 'Weiberfastnacht – Aschermittwoch: ' + f(a) + ' – ' + f(b) + y; } },
+};
 function heroThemeNow(d = new Date()) {
   const c = heroThCfg(), md = mdOf(d);
-  return c.find(t => !t.off && t.rule === 'advent' && isAdventSunday(d)) || c.find(t => !t.off && !t.rule && mdIn(md, t.from, t.to)) || null;
+  return c.find(t => !t.off && t.rule && HERO_RULES[t.rule] && HERO_RULES[t.rule].hit(d)) || c.find(t => !t.off && !t.rule && mdIn(md, t.from, t.to)) || null;
 }
 const xmasNow = (d) => (heroThemeNow(d) || {}).id === 'xmas', nyeNow = (d) => (heroThemeNow(d) || {}).id === 'nye';
 function snowNow() {
@@ -190,14 +209,14 @@ function heroThRender() {
       ${t && t.own ? `<button type="button" data-thdel="${t.id}" class="${thBtn} ml-auto text-red-600 dark:text-red-400">Löschen</button>` : ''}</div></li>`; };
   const row = (t) => heroThEdit === t.id ? editor(t) : `<li class="flex items-center gap-3 py-2.5">${thumb(t.src)}
       <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800 dark:text-slate-100">${esc(t.name)}${now && now.id === t.id ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
-      ${t.rule ? `<p class="text-left text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">Adventssonntage: ${adventSundays(new Date().getFullYear()).map(a => a.getDate() + '.' + (a.getMonth() + 1) + '.').join(', ')}</p>`
+      ${t.rule ? `<p class="text-left text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${HERO_RULES[t.rule].txt()}</p>`
         : `<button type="button" data-thed="${t.id}" class="text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${mdTxt(t.from)} – ${mdTxt(t.to)} ✎</button>`}</div>
       <input type="checkbox" data-thon="${t.id}" aria-label="${esc(t.name)} anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${t.off ? '' : ' checked'}></li>`;
   const keep = box.dataset.ed === String(heroThEdit) ? ['th-name', 'th-from', 'th-to', 'th-rmbg'].map(k => $(k) && [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]).filter(Boolean) : [];   // Eingaben im offenen Editor behalten
   box.dataset.ed = String(heroThEdit);
   box.innerHTML = `<p class="text-sm font-medium text-slate-700 dark:text-slate-300">Themen-Bilder (erstes Bild)</p>
     <p class="text-left text-xs text-slate-500 dark:text-slate-400">Ersetzen in ihrem Zeitraum das erste Bild auf Start, die übrigen Bilder bleiben. Zeiträume dürfen sich nicht überschneiden. Eigene Bilder liegen privat in deinem Konto.</p>
-    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => (x.from || '11-27').localeCompare(y.from || '11-27')).map(row).join('')}
+    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => (x.from || (x.rule === 'fasching' ? '02-10' : '11-27')).localeCompare(y.from || (y.rule === 'fasching' ? '02-10' : '11-27'))).map(row).join('')}
     ${heroThEdit === 'new' ? editor(null) : ''}
     <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
       <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch bei DWD-Warnung Glätte/Frost/Schnee, wenn kein Thema gilt</p></div>

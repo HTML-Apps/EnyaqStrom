@@ -16,21 +16,24 @@ def save(o, n, ground=None):
     if ground is None:   # Unterkante des Autos = unterste Zeile mit voller Deckkraft
         ys2 = np.where((o[:, :, 3] > 250).any(axis=1))[0]; ground = ys2.max()
     extra = round(max(0, box[3] - 1 - ground) / out.height, 4)
-    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
-    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
-def white_bg(src, outname):
+    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
+    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
+def white_bg(src, outname, keep_color=False):
     im = Image.open(D + src).convert('RGBA'); o = np.array(im).astype(float)
     car = eb['rembg_alpha'](im) / 255
     car = np.maximum(car, nd.binary_fill_holes(car > 0.5).astype(float))   # Scheiben nicht durchsichtig
     lum = o[:, :, :3].mean(axis=2); lab, _ = nd.label(lum >= 247)   # reines Weiß, das mit dem Bildrand verbunden ist = Hintergrund (rembg nahm am Dach etwas mit)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     bgw = nd.binary_dilation(np.isin(lab, list(edge)), iterations=1); car = np.where(bgw, 0, car)
+    car_rows = np.where((car > 0.9).any(axis=1))[0]   # Unterkante des Autos (vor bunter Deko am Boden)
     dark = np.clip((1 - o[:, :, :3].mean(axis=2) / 255 - 0.03) / 0.97, 0, 1)
     sh = np.clip(dark * 1.15, 0, 1); sh = np.where(car > 0.5, 0, sh)
+    if keep_color:   # bunte Deko neben dem Auto (Konfetti/Luftschlangen am Boden) farbig behalten statt als dunkler Schatten
+        sat = o[:, :, :3].max(axis=2) - o[:, :, :3].min(axis=2); col = np.clip((sat - 25) / 50, 0, 1)
+        sh = np.where(col > 0, sh * (1 - col), sh); car = np.maximum(car, col)
     a = np.maximum(car, sh * (1 - car))
     o[:, :, :3] = np.where((car > 0.02)[:, :, None], o[:, :, :3], 0)
     o[:, :, 3] = a * 255
-    car_rows = np.where((car > 0.9).any(axis=1))[0]
     save(o, outname, car_rows.max())
 # 1: vorne, weißer Hintergrund – echten Schatten übernehmen
 white_bg('Schnee1-original.jpg', 1)
@@ -42,6 +45,8 @@ white_bg('Silvester-original.jpg', 'nye')
 white_bg('Regen-original.jpg', 'rain')
 # Advent (src/47, an den vier Adventssonntagen): Lichterkette + Adventskranz, weißer Hintergrund
 white_bg('Advent-original.png', 'adv')
+# Fasching (src/47, Weiberfastnacht bis Aschermittwoch): Luftschlangen, Konfetti, Pappnase
+white_bg('Fasching-original.png', 'fas', keep_color=True)
 # 2: hinten, schwarzer Hintergrund – freistellen + weicher Bodenschatten
 im = Image.open(D + 'Schnee2-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
 a2 = eb['rembg_alpha'](im) / 255; o[:, :, 3] = np.maximum(a2, nd.binary_fill_holes(a2 > 0.5)) * 255
