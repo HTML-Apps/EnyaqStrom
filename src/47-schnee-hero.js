@@ -87,6 +87,8 @@ const HERO_WX = [
     now: () => { const t = wxToday(); return (t && +t.w >= 95) || dwdToday(/GEWITTER/i); } },
   { id: 'sto', name: 'Sturm', src: '/Bilder/Enyaq/hero/sturm.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei DWD-Warnung Sturm, Orkan oder Böen für heute',
     now: () => dwdToday(/STURM|ORKAN|BÖEN/i) },
+  { id: 'fog', name: 'Nebel', src: '/Bilder/Enyaq/hero/nebel.webp', aspect: 1.7199, extra: 0.0432, desc: 'automatisch bei Nebel-Vorhersage oder DWD-Warnung Nebel für heute',
+    now: () => { const t = wxToday(); return (t && (+t.w === 45 || +t.w === 48)) || dwdToday(/NEBEL/i); } },
 ];
 const heroWxOn = (w) => !(getSettings().heroWxOff || {})[w.id];
 /* aus initCarousel (src/05) nach der eigenen Reihenfolge: nur das erste Bild tauschen */

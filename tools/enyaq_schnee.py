@@ -16,8 +16,8 @@ def save(o, n, ground=None):
     if ground is None:   # Unterkante des Autos = unterste Zeile mit voller Deckkraft
         ys2 = np.where((o[:, :, 3] > 250).any(axis=1))[0]; ground = ys2.max()
     extra = round(max(0, box[3] - 1 - ground) / out.height, 4)
-    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
-    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
+    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm', 'fog': 'nebel'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
+    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm', 'fog': 'nebel'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
 def white_bg(src, outname, keep_color=False):
     im = Image.open(D + src).convert('RGBA'); o = np.array(im).astype(float)
     car = eb['rembg_alpha'](im) / 255
@@ -55,6 +55,8 @@ white_bg('Halloween-original.png', 'hal', keep_color=True)
 white_bg('Gewitter-original.png', 'thu')
 # Sturm (src/47, Wetter): Herbstlaub wirbelt ums Auto (Blätter neben dem Auto bleiben farbig)
 white_bg('Sturm-original.png', 'sto', keep_color=True)
+# Nebel (src/47, Wetter): normal freigestellt – Nebel am Auto bleibt, Schwaden auf freiem Weiß fallen weg (hellgrau gefärbt ergab einen hellen Rand um den Schatten)
+white_bg('Nebel-original.png', 'fog')
 # 2: hinten, schwarzer Hintergrund – freistellen + weicher Bodenschatten
 im = Image.open(D + 'Schnee2-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
 a2 = eb['rembg_alpha'](im) / 255; o[:, :, 3] = np.maximum(a2, nd.binary_fill_holes(a2 > 0.5)) * 255
