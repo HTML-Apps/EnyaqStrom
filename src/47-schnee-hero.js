@@ -16,6 +16,7 @@ const HERO_PICS = [
   { id: 'adv', name: 'Advent', src: '/Bilder/Enyaq/hero/advent.webp', aspect: 1.7176, extra: 0.0444, rule: 'advent' },   // nur an den 4 Adventssonntagen, hat an diesen Tagen Vorrang
   { id: 'fas', name: 'Fasching', src: '/Bilder/Enyaq/hero/fasching.webp', aspect: 1.7176, extra: 0.0458, rule: 'fasching' },   // Weiberfastnacht … Aschermittwoch (aus Ostern berechnet)
   { id: 'ost', name: 'Ostern', src: '/Bilder/Enyaq/hero/ostern.webp', aspect: 1.7176, extra: 0.0458, rule: 'ostern' },   // Karfreitag … Ostermontag (berechnet)
+  { id: 'hal', name: 'Halloween', src: '/Bilder/Enyaq/hero/halloween.webp', aspect: 1.7221, extra: 0.0459, from: '10-29', to: '10-31' },   // extra wie die anderen Gemini-Bilder (gemessen hätte es die Kürbisse als Boden genommen)
   { id: 'xmas', name: 'Weihnachten', src: '/Bilder/Enyaq/hero/weihnachten.webp', aspect: 1.4706, extra: 0.0435, from: '12-20', to: '12-30' },
   { id: 'nye', name: 'Silvester', src: '/Bilder/Enyaq/hero/silvester.webp', aspect: 1.7176, extra: 0.0444, from: '12-31', to: '01-01' },
 ];
