@@ -8,7 +8,7 @@
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
    Regel-Themen (`rule`, `HERO_RULES`): Advent nur an den vier Adventssonntagen (`adventSundays`), Fasching Weiberfastnacht–Aschermittwoch (`easterSun` − 52 … − 46), Ostern Karfreitag–Ostermontag (− 2 … + 1);
    an ihren Tagen vor allen festen Themen (4. Advent kann in Weihnachten fallen), keine Überschneidungsprüfung.
-   2a) Wetterbilder `HERO_WX` in Rangfolge (Gewitter …), abschaltbar `settings.heroWxOff`.
+   2a) Wetterbilder `HERO_WX` mit `rank`, zusammen mit Schnee & Eis (4) und Regen (7) in eine Rangfolge sortiert; abschaltbar `settings.heroWxOff`.
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
    3) sonst Regen (regen.webp), wenn für heute Regen vorhergesagt ist (`rainNow`, abschaltbar `settings.heroRainOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
@@ -73,7 +73,8 @@ const xmasNow = (d) => (heroThemeNow(d) || {}).id === 'xmas', nyeNow = (d) => (h
 function snowNow() {
   if (getSettings().heroSnowOff) return false;
   const c = (typeof dwdData !== 'undefined' && dwdData) || load('enyaq.dwd', null), now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return ((c && c.alerts) || []).some(a => /GLÄTTE|GLATTEIS|FROST|SCHNEE/i.test(a.ev || '') && (!a.on || new Date(a.on) < end) && (!a.off || new Date(a.off) > now));
+  const re = (getSettings().heroWxOff || {}).frz ? /GLÄTTE|GLATTEIS|FROST|SCHNEE/i : /GLÄTTE|GLATTEIS|SCHNEE/i;   // reine Frost-Warnung → Raureif-Bild (wenn an)
+  return ((c && c.alerts) || []).some(a => re.test(a.ev || '') && (!a.on || new Date(a.on) < end) && (!a.off || new Date(a.off) > now));
 }
 /* Weitere Wetterbilder (vor Schnee & Eis, in Rangfolge). Abschalten je Bild: settings.heroWxOff = {id: true} (in SYNC_SET_KEYS).
    dwdToday(re): zwischengespeicherte DWD-Warnung, deren Ereignis passt und die heute gilt. wxToday(): Tages-Vorhersage (enyaq.wxo4F). */
@@ -83,12 +84,14 @@ function dwdToday(re) {
 }
 const wxToday = () => { const c = load(KEY_WXO + 'F', null); return (c && c.days || []).find(x => x.d === wxIso(new Date())) || null; };
 const HERO_WX = [
-  { id: 'thu', name: 'Gewitter', src: '/Bilder/Enyaq/hero/gewitter.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Gewitter-Vorhersage oder DWD-Warnung Gewitter für heute',
+  { id: 'thu', rank: 2, name: 'Gewitter', src: '/Bilder/Enyaq/hero/gewitter.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Gewitter-Vorhersage oder DWD-Warnung Gewitter für heute',
     now: () => { const t = wxToday(); return (t && +t.w >= 95) || dwdToday(/GEWITTER/i); } },
-  { id: 'sto', name: 'Sturm', src: '/Bilder/Enyaq/hero/sturm.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei DWD-Warnung Sturm, Orkan oder Böen für heute',
+  { id: 'sto', rank: 3, name: 'Sturm', src: '/Bilder/Enyaq/hero/sturm.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei DWD-Warnung Sturm, Orkan oder Böen für heute',
     now: () => dwdToday(/STURM|ORKAN|BÖEN/i) },
-  { id: 'fog', name: 'Nebel', src: '/Bilder/Enyaq/hero/nebel.webp', aspect: 1.7199, extra: 0.0432, desc: 'automatisch bei Nebel-Vorhersage oder DWD-Warnung Nebel für heute',
+  { id: 'fog', rank: 5, name: 'Nebel', src: '/Bilder/Enyaq/hero/nebel.webp', aspect: 1.7199, extra: 0.0432, desc: 'automatisch bei Nebel-Vorhersage oder DWD-Warnung Nebel für heute',
     now: () => { const t = wxToday(); return (t && (+t.w === 45 || +t.w === 48)) || dwdToday(/NEBEL/i); } },
+  { id: 'frz', rank: 6, name: 'Raureif', src: '/Bilder/Enyaq/hero/raureif.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Tiefstwert ≤ 0 °C ohne Niederschlag oder DWD-Warnung Frost für heute',
+    now: () => { const t = wxToday(), w = t ? +t.w : 0; return (t && t.lo != null && +t.lo <= 0 && (+t.p || 0) < 0.5 && !(w >= 71 && w <= 77) && !(w >= 85 && w <= 86)) || dwdToday(/FROST/i); } },
 ];
 const heroWxOn = (w) => !(getSettings().heroWxOff || {})[w.id];
 /* aus initCarousel (src/05) nach der eigenen Reihenfolge: nur das erste Bild tauschen */
@@ -96,10 +99,12 @@ function snowApply(imgs) {
   window.heroTheme = null;
   if (CAR_HERO[carProf().key] || !imgs.length) return;
   let th = heroThemeNow(); if (th && !th.src) { heroImgFetch(th.id); th = null; }   // eigenes Bild noch nicht auf diesem Gerät → erst nach dem Laden (nächstes Öffnen)
-  const wx = !th && HERO_WX.find(w => heroWxOn(w) && w.now());
-  const snow = !th && !wx && snowNow(), rain = !th && !wx && !snow && rainNow();
-  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : wx ? { name: wx.id, src: wx.src, aspect: wx.aspect, extra: wx.extra, noHd: true } : snow ? { ...HERO_SNOW1 } : rain ? { ...HERO_RAIN } : null;
-  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : wx ? wx.id : snow ? 'snow' : 'rain'; }
+  /* Wetter in Rangfolge: Gewitter 2 · Sturm 3 · Schnee & Eis 4 · Nebel 5 · Raureif 6 · Regen 7 */
+  const chain = HERO_WX.filter(heroWxOn).map(w => ({ rank: w.rank, id: w.id, now: w.now, img: { name: w.id, src: w.src, aspect: w.aspect, extra: w.extra, noHd: true } }))
+    .concat([{ rank: 4, id: 'snow', now: snowNow, img: HERO_SNOW1 }, { rank: 7, id: 'rain', now: rainNow, img: HERO_RAIN }]).sort((a, b) => a.rank - b.rank);
+  const wx = th ? null : chain.find(c => c.now());
+  const m = th ? { name: th.id, src: th.src, aspect: th.aspect || 1.72, extra: th.extra || 0.04, noHd: true } : wx ? { ...wx.img } : null;
+  if (m) { imgs[0] = m; window.heroTheme = th ? th.id : wx.id; }
   try { save('enyaq.hero1', { d: mdOf(new Date()), src: m ? (th && th.own ? 'himg:' + th.id : m.src) : '' }); } catch (e) { }
 }
 
