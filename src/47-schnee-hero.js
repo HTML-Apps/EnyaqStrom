@@ -6,11 +6,13 @@
         Bild je Thema privat in der Cloud `settings/timg_hero_<id>` {v, d} (cloud.setTireImg) + Zwischenspeicher `enyaq.himg.<id>` {v, d}.
         Aufbereitung im Browser `heroPrepImg`: max. 1100 px breit, Hintergrund per KI (IS-Net im Browser, `kiMask`) + Weiß vom Rand weg (Schatten bleibt als
         Schwarz mit Deckkraft nach Dunkelheit), zuschneiden, aspect/extra messen, WebP.
+   Advent (`rule: 'advent'`): nur an den vier Adventssonntagen (`adventSundays`), dort vor allen anderen Themen (4. Advent kann in Weihnachten fallen).
    2) sonst Schnee & Eis (schnee1.webp), wenn heute amtlich (DWD) Glätte/Glatteis/Frost/Schnee gilt (abschaltbar `settings.heroSnowOff`).
    3) sonst Regen (regen.webp), wenn für heute Regen vorhergesagt ist (`rainNow`, abschaltbar `settings.heroRainOff`).
    Das gewählte Bild ersetzt `imgs[0]` in initCarousel. `enyaq.hero1` = {d: Tag, src} (bei eigenem Bild src = 'himg:<id>') → Früh-Skript.
    ===================================================================== */
 const HERO_PICS = [
+  { id: 'adv', name: 'Advent', src: '/Bilder/Enyaq/hero/advent.webp', aspect: 1.7176, extra: 0.0444, rule: 'advent' },   // nur an den 4 Adventssonntagen, hat an diesen Tagen Vorrang
   { id: 'xmas', name: 'Weihnachten', src: '/Bilder/Enyaq/hero/weihnachten.webp', aspect: 1.4706, extra: 0.0435, from: '12-20', to: '12-30' },
   { id: 'nye', name: 'Silvester', src: '/Bilder/Enyaq/hero/silvester.webp', aspect: 1.7176, extra: 0.0444, from: '12-31', to: '01-01' },
 ];
@@ -32,7 +34,13 @@ function heroThCfg() {
   return HERO_PICS.map(t => { const x = o[t.id] || {}; return { ...t, from: x.from || t.from, to: x.to || t.to, off: !!x.off, own: false }; })
     .concat(own.map(t => { const l = himgLocal(t.id); return { ...t, own: true, off: !!t.off, src: l && l.v === t.v ? l.d : '' }; }));
 }
-function heroThemeNow(d = new Date()) { const md = mdOf(d); return heroThCfg().find(t => !t.off && mdIn(md, t.from, t.to)) || null; }
+/* Adventssonntage: 4. Advent = letzter Sonntag vor dem 25.12., die anderen je 7 Tage davor */
+function adventSundays(y) { const x = new Date(y, 11, 25); x.setDate(25 - (x.getDay() || 7)); return [21, 14, 7, 0].map(k => new Date(y, 11, x.getDate() - k)); }
+const isAdventSunday = (d) => adventSundays(d.getFullYear()).some(a => a.getMonth() === d.getMonth() && a.getDate() === d.getDate());
+function heroThemeNow(d = new Date()) {
+  const c = heroThCfg(), md = mdOf(d);
+  return c.find(t => !t.off && t.rule === 'advent' && isAdventSunday(d)) || c.find(t => !t.off && !t.rule && mdIn(md, t.from, t.to)) || null;
+}
 const xmasNow = (d) => (heroThemeNow(d) || {}).id === 'xmas', nyeNow = (d) => (heroThemeNow(d) || {}).id === 'nye';
 function snowNow() {
   if (getSettings().heroSnowOff) return false;
@@ -143,7 +151,7 @@ function heroImgFetch(id) {
 let heroThEdit = null, heroThErr = '', heroNew = null;   // heroNew = aufbereitetes Bild im Editor {d, aspect, extra, file}
 function heroThDays(from, to) { const out = new Set(); for (let d = new Date(2024, 0, 1); d.getFullYear() === 2024; d.setDate(d.getDate() + 1)) { const md = mdOf(d); if (mdIn(md, from, to)) out.add(md); } return out; }
 function heroThCheck(list) {
-  const on = list.filter(t => !t.off);
+  const on = list.filter(t => !t.off && !t.rule);   // Regel-Themen (Advent) haben an ihren Tagen Vorrang, keine Überschneidungsprüfung
   for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
     const a = heroThDays(on[i].from, on[i].to), yr = [...heroThDays('01-01', '12-31')], f0 = yr.indexOf(on[j].from), ord = (x) => (yr.indexOf(x) - f0 + 366) % 366,
       both = [...heroThDays(on[j].from, on[j].to)].filter(x => a.has(x)).sort((x, y) => ord(x) - ord(y));   /* Reihenfolge ab Beginn des zweiten Zeitraums (Jahreswechsel) */
@@ -153,7 +161,7 @@ function heroThCheck(list) {
 }
 function heroThSave(list) {
   const err = heroThCheck(list); if (err) return err;
-  const o = {}; list.filter(t => !t.own).forEach(t => { const d = HERO_PICS.find(x => x.id === t.id); if (t.from !== d.from || t.to !== d.to || t.off) o[t.id] = { from: t.from, to: t.to, off: t.off || undefined }; });
+  const o = {}; list.filter(t => !t.own).forEach(t => { const d = HERO_PICS.find(x => x.id === t.id); if (t.rule ? t.off : (t.from !== d.from || t.to !== d.to || t.off)) o[t.id] = t.rule ? { off: true } : { from: t.from, to: t.to, off: t.off || undefined }; });
   const own = list.filter(t => t.own).map(t => ({ id: t.id, name: t.name, from: t.from, to: t.to, off: t.off || undefined, v: t.v, aspect: t.aspect, extra: t.extra }));
   setQuickSetting('heroTh', Object.keys(o).length ? o : undefined); setQuickSetting('heroPics', own.length ? own : undefined);
   try { carOrdDirty = true; } catch (e) { } return '';
@@ -182,13 +190,14 @@ function heroThRender() {
       ${t && t.own ? `<button type="button" data-thdel="${t.id}" class="${thBtn} ml-auto text-red-600 dark:text-red-400">Löschen</button>` : ''}</div></li>`; };
   const row = (t) => heroThEdit === t.id ? editor(t) : `<li class="flex items-center gap-3 py-2.5">${thumb(t.src)}
       <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800 dark:text-slate-100">${esc(t.name)}${now && now.id === t.id ? ' <span class="ml-1 rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">heute aktiv</span>' : ''}</p>
-      <button type="button" data-thed="${t.id}" class="text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${mdTxt(t.from)} – ${mdTxt(t.to)} ✎</button></div>
+      ${t.rule ? `<p class="text-left text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">Adventssonntage: ${adventSundays(new Date().getFullYear()).map(a => a.getDate() + '.' + (a.getMonth() + 1) + '.').join(', ')}</p>`
+        : `<button type="button" data-thed="${t.id}" class="text-xs font-semibold text-sky-600 dark:text-sky-300 ${t.off ? 'line-through opacity-60' : ''}">${mdTxt(t.from)} – ${mdTxt(t.to)} ✎</button>`}</div>
       <input type="checkbox" data-thon="${t.id}" aria-label="${esc(t.name)} anzeigen" class="h-5 w-5 shrink-0 accent-emerald-600"${t.off ? '' : ' checked'}></li>`;
   const keep = box.dataset.ed === String(heroThEdit) ? ['th-name', 'th-from', 'th-to', 'th-rmbg'].map(k => $(k) && [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]).filter(Boolean) : [];   // Eingaben im offenen Editor behalten
   box.dataset.ed = String(heroThEdit);
   box.innerHTML = `<p class="text-sm font-medium text-slate-700 dark:text-slate-300">Themen-Bilder (erstes Bild)</p>
     <p class="text-left text-xs text-slate-500 dark:text-slate-400">Ersetzen in ihrem Zeitraum das erste Bild auf Start, die übrigen Bilder bleiben. Zeiträume dürfen sich nicht überschneiden. Eigene Bilder liegen privat in deinem Konto.</p>
-    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => x.from.localeCompare(y.from)).map(row).join('')}
+    <ul class="mt-1 divide-y divide-slate-200 dark:divide-slate-800">${[...list].sort((x, y) => (x.from || '11-27').localeCompare(y.from || '11-27')).map(row).join('')}
     ${heroThEdit === 'new' ? editor(null) : ''}
     <li class="flex items-center gap-3 py-2.5"><img src="${HERO_SNOW1.src}" alt="" class="h-10 w-16 shrink-0 rounded-lg bg-slate-800 object-contain p-0.5" loading="lazy"><div class="min-w-0 flex-1"><p class="text-sm font-medium text-slate-800 dark:text-slate-100">Schnee &amp; Eis</p>
       <p class="text-left text-xs text-slate-500 dark:text-slate-400">automatisch bei DWD-Warnung Glätte/Frost/Schnee, wenn kein Thema gilt</p></div>
