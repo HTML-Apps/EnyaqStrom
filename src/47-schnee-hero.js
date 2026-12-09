@@ -85,6 +85,8 @@ const wxToday = () => { const c = load(KEY_WXO + 'F', null); return (c && c.days
 const HERO_WX = [
   { id: 'thu', name: 'Gewitter', src: '/Bilder/Enyaq/hero/gewitter.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Gewitter-Vorhersage oder DWD-Warnung Gewitter für heute',
     now: () => { const t = wxToday(); return (t && +t.w >= 95) || dwdToday(/GEWITTER/i); } },
+  { id: 'sto', name: 'Sturm', src: '/Bilder/Enyaq/hero/sturm.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei DWD-Warnung Sturm, Orkan oder Böen für heute',
+    now: () => dwdToday(/STURM|ORKAN|BÖEN/i) },
 ];
 const heroWxOn = (w) => !(getSettings().heroWxOff || {})[w.id];
 /* aus initCarousel (src/05) nach der eigenen Reihenfolge: nur das erste Bild tauschen */
