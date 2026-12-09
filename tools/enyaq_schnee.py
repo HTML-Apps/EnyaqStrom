@@ -16,8 +16,8 @@ def save(o, n, ground=None):
     if ground is None:   # Unterkante des Autos = unterste Zeile mit voller Deckkraft
         ys2 = np.where((o[:, :, 3] > 250).any(axis=1))[0]; ground = ys2.max()
     extra = round(max(0, box[3] - 1 - ground) / out.height, 4)
-    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
-    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
+    w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
+    print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
 def white_bg(src, outname, keep_color=False):
     im = Image.open(D + src).convert('RGBA'); o = np.array(im).astype(float)
     car = eb['rembg_alpha'](im) / 255
@@ -47,6 +47,8 @@ white_bg('Regen-original.jpg', 'rain')
 white_bg('Advent-original.png', 'adv')
 # Fasching (src/47, Weiberfastnacht bis Aschermittwoch): Luftschlangen, Konfetti, Pappnase
 white_bg('Fasching-original.png', 'fas', keep_color=True)
+# Ostern (src/47, Karfreitag bis Ostermontag): Osterhase, Eier, Korb
+white_bg('Ostern-original.png', 'ost', keep_color=True)
 # 2: hinten, schwarzer Hintergrund – freistellen + weicher Bodenschatten
 im = Image.open(D + 'Schnee2-original.jpg').convert('RGBA'); o = np.array(im).astype(float)
 a2 = eb['rembg_alpha'](im) / 255; o[:, :, 3] = np.maximum(a2, nd.binary_fill_holes(a2 > 0.5)) * 255
