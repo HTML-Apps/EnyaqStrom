@@ -92,6 +92,8 @@ const HERO_WX = [
     now: () => { const t = wxToday(); return (t && (+t.w === 45 || +t.w === 48)) || dwdToday(/NEBEL/i); } },
   { id: 'frz', rank: 6, name: 'Raureif', src: '/Bilder/Enyaq/hero/raureif.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Tiefstwert ≤ 0 °C ohne Niederschlag oder DWD-Warnung Frost für heute',
     now: () => { const t = wxToday(), w = t ? +t.w : 0; return (t && t.lo != null && +t.lo <= 0 && (+t.p || 0) < 0.5 && !(w >= 71 && w <= 77) && !(w >= 85 && w <= 86)) || dwdToday(/FROST/i); } },
+  { id: 'hot', rank: 8, name: 'Hitze', src: '/Bilder/Enyaq/hero/hitze.webp', aspect: 1.7244, extra: 0.0407, desc: 'automatisch bei Höchstwert ab 28 °C heute',
+    now: () => { const t = wxToday(); return !!t && t.hi != null && +t.hi >= 28; } },
 ];
 const heroWxOn = (w) => !(getSettings().heroWxOff || {})[w.id];
 /* aus initCarousel (src/05) nach der eigenen Reihenfolge: nur das erste Bild tauschen */
@@ -99,7 +101,7 @@ function snowApply(imgs) {
   window.heroTheme = null;
   if (CAR_HERO[carProf().key] || !imgs.length) return;
   let th = heroThemeNow(); if (th && !th.src) { heroImgFetch(th.id); th = null; }   // eigenes Bild noch nicht auf diesem Gerät → erst nach dem Laden (nächstes Öffnen)
-  /* Wetter in Rangfolge: Gewitter 2 · Sturm 3 · Schnee & Eis 4 · Nebel 5 · Raureif 6 · Regen 7 */
+  /* Wetter in Rangfolge: Gewitter 2 · Sturm 3 · Schnee & Eis 4 · Nebel 5 · Raureif 6 · Regen 7 · Hitze 8 */
   const chain = HERO_WX.filter(heroWxOn).map(w => ({ rank: w.rank, id: w.id, now: w.now, img: { name: w.id, src: w.src, aspect: w.aspect, extra: w.extra, noHd: true } }))
     .concat([{ rank: 4, id: 'snow', now: snowNow, img: HERO_SNOW1 }, { rank: 7, id: 'rain', now: rainNow, img: HERO_RAIN }]).sort((a, b) => a.rank - b.rank);
   const wx = th ? null : chain.find(c => c.now());
