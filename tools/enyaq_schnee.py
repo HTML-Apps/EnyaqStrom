@@ -18,7 +18,7 @@ def save(o, n, ground=None):
     extra = round(max(0, box[3] - 1 - ground) / out.height, 4)
     w = min(1100, out.width); out.resize((w, round(out.height * w / out.width)), Image.LANCZOS).save(f'{D}hero/' + ({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm', 'fog': 'nebel', 'frz': 'raureif', 'hot': 'hitze', 'sun': 'sonne'}.get(n) or f'schnee{n}') + '.webp', 'WEBP', quality=88, method=6)
     print(({'xmas': 'weihnachten', 'nye': 'silvester', 'rain': 'regen', 'adv': 'advent', 'fas': 'fasching', 'ost': 'ostern', 'hal': 'halloween', 'thu': 'gewitter', 'sto': 'sturm', 'fog': 'nebel', 'frz': 'raureif', 'hot': 'hitze', 'sun': 'sonne'}.get(n) or 'schnee' + str(n)), out.size, 'aspect', round(out.width / out.height, 4), 'extra', extra)
-def white_bg(src, outname, keep_color=False):
+def white_bg(src, outname, keep_color=False, smooth=False):
     im = Image.open(D + src).convert('RGBA'); o = np.array(im).astype(float)
     car = eb['rembg_alpha'](im) / 255
     car = np.maximum(car, nd.binary_fill_holes(car > 0.5).astype(float))   # Scheiben nicht durchsichtig
@@ -33,6 +33,9 @@ def white_bg(src, outname, keep_color=False):
         sh = np.where(col > 0, sh * (1 - col), sh); car = np.maximum(car, col)
     a = np.maximum(car, sh * (1 - car))
     o[:, :, :3] = np.where((car > 0.02)[:, :, None], o[:, :, :3], 0)
+    if smooth:   # Nebel am Boden: fleckige Löcher (halb in der rembg-Maske) im unteren Drittel mit weichgezeichneter Deckkraft schließen
+        h0 = int(o.shape[0] * 0.62); ab = nd.gaussian_filter(a, 7); low = np.zeros_like(a, bool); low[h0:] = True
+        a = np.where(low, np.maximum(a, ab * 0.95), a)
     o[:, :, 3] = a * 255
     save(o, outname, car_rows.max())
 # 1: vorne, weißer Hintergrund – echten Schatten übernehmen
@@ -55,8 +58,8 @@ white_bg('Halloween-original.png', 'hal', keep_color=True)
 white_bg('Gewitter-original.png', 'thu')
 # Sturm (src/47, Wetter): Herbstlaub wirbelt ums Auto (Blätter neben dem Auto bleiben farbig)
 white_bg('Sturm-original.png', 'sto', keep_color=True)
-# Nebel (src/47, Wetter): normal freigestellt – Nebel am Auto bleibt, Schwaden auf freiem Weiß fallen weg (hellgrau gefärbt ergab einen hellen Rand um den Schatten)
-white_bg('Nebel-original.png', 'fog')
+# Nebel (src/47, Wetter, seit v460 zweite Fassung mit Bodennebel): freigestellt, Löcher am Boden geglättet (smooth) – Nebel am Auto bleibt, Schwaden auf freiem Weiß fallen weg (hellgrau gefärbt ergab einen hellen Rand um den Schatten)
+white_bg('Nebel-original.png', 'fog', smooth=True)
 # Raureif (src/47, Wetter): gefrorene Scheiben, Raureif auf Lack, kein Schnee
 white_bg('Raureif-original.png', 'frz')
 # Hitze (src/47, Wetter): Sonnenschutz in der Frontscheibe, Hitzeflimmern

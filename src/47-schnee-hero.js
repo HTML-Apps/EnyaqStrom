@@ -88,7 +88,7 @@ const HERO_WX = [
     now: () => { const t = wxToday(); return (t && +t.w >= 95) || dwdToday(/GEWITTER/i); } },
   { id: 'sto', rank: 3, name: 'Sturm', src: '/Bilder/Enyaq/hero/sturm.webp', aspect: 1.7199, extra: 0.0458, desc: 'automatisch bei DWD-Warnung Sturm, Orkan oder Böen für heute',
     now: () => dwdToday(/STURM|ORKAN|BÖEN/i) },
-  { id: 'fog', rank: 5, name: 'Nebel', src: '/Bilder/Enyaq/hero/nebel.webp', aspect: 1.7199, extra: 0.0432, desc: 'automatisch bei Nebel-Vorhersage oder DWD-Warnung Nebel für heute',
+  { id: 'fog', rank: 5, name: 'Nebel', src: '/Bilder/Enyaq/hero/nebel.webp', aspect: 1.7176, extra: 0.0431, desc: 'automatisch bei Nebel-Vorhersage oder DWD-Warnung Nebel für heute',
     now: () => { const t = wxToday(); return (t && (+t.w === 45 || +t.w === 48)) || dwdToday(/NEBEL/i); } },
   { id: 'frz', rank: 6, name: 'Raureif', src: '/Bilder/Enyaq/hero/raureif.webp', aspect: 1.7176, extra: 0.0458, desc: 'automatisch bei Tiefstwert ≤ 0 °C ohne Niederschlag oder DWD-Warnung Frost für heute',
     now: () => { const t = wxToday(), w = t ? +t.w : 0; return (t && t.lo != null && +t.lo <= 0 && (+t.p || 0) < 0.5 && !(w >= 71 && w <= 77) && !(w >= 85 && w <= 86)) || dwdToday(/FROST/i); } },
