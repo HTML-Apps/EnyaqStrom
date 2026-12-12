@@ -302,16 +302,24 @@ let bannerTimer = null, bannerKey = '', bannerAway = 0, bannerWait = null;
 /* Die installierte App bleibt am Handy oft tagelang im Speicher: „in dieser Sitzung weggeklickt“ galt sonst bis zum nächsten echten Neustart → nach 8 s Anzeige kam das Banner
    beim Öffnen nie wieder. Jetzt: nach ≥ 20 Min. im Hintergrund zählt das Öffnen als neuer Start. */
 document.addEventListener('visibilitychange', () => { if (document.hidden) { bannerAway = Date.now(); clearInterval(bannerTimer); if (bannerKey) { bannerKey = ''; $('rem-banner')?.classList.add('hidden'); } } }, true);
-const getSnooze = () => { const o = load(KEY_SNOOZE, {}), t = todayYMD(), out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && o[k] > t) out[k] = o[k]; }); return out; };
+/* Geräteübergreifend (settings.remBn in SYNC_SET_KEYS): snz {id: 'JJJJ-MM-TT'} = „Später“ bis zu diesem Tag (wie KEY_SNOOZE), x {id: {d: Tag, dev}} = von Hand ✕ weggeklickt –
+   andere Geräte zeigen diese Erinnerung an dem Tag nicht mehr; das eigene Gerät behält seine Regel (wieder nach ≥ 20 Min. im Hintergrund). Abgelaufene 8 s werden nicht übertragen. */
+const remDev = () => { try { return devId(); } catch (e) { return load('enyaq.devId', '') || ''; } };
+const remBnGet = () => { const o = getSettings().remBn; return o && typeof o === 'object' ? o : {}; };
+function remBnPut(kind, id, v) { const t = todayYMD(), o = remBnGet(), m = {};
+  Object.entries(o[kind] || {}).forEach(([k, x]) => { const d = typeof x === 'string' ? x : x && x.d; if (kind === 'snz' ? d > t : d >= t) m[k] = x; }); m[String(id)] = v;
+  const n = { ...o, [kind]: m }; Object.keys(n).forEach(k => { if (!n[k] || !Object.keys(n[k]).length) delete n[k]; }); setQuickSetting('remBn', Object.keys(n).length ? n : undefined); }
+const remXOther = (id) => { const x = (remBnGet().x || {})[String(id)]; return !!(x && x.d === todayYMD() && x.dev !== remDev()); };
+const getSnooze = () => { const o = { ...(load(KEY_SNOOZE, {}) || {}) }, c = remBnGet().snz || {}, t = todayYMD(), out = {}; Object.keys(c).forEach(k => { if (typeof c[k] === 'string' && !(o[k] >= c[k])) o[k] = c[k]; }); Object.keys(o).forEach(k => { if (typeof o[k] === 'string' && o[k] > t) out[k] = o[k]; }); return out; };
 function hideBanner() { clearInterval(bannerTimer); bannerTimer = null; bannerKey = ''; $('rem-banner')?.classList.add('hidden'); }
 const remBusyWho = () => [...document.querySelectorAll('body .fixed.inset-0, body [role=dialog]')].filter(e => e.id !== 'icem-sheet' && e.getClientRects().length && e.getBoundingClientRect().width >= innerWidth * 0.6 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).pointerEvents !== 'none' && +getComputedStyle(e).opacity > 0.05).map(e => '#' + (e.id || e.className.split(' ')[0])).slice(0, 3).join(', ');
 function renderRemBanner() {
   const el = $('rem-banner'); if (!el) return;
   if (bannerAway && !document.hidden) { if (Date.now() - bannerAway > 20 * 60e3) bannerDismissed.clear(); bannerAway = 0; }
   const onDash = !$('view-dashboard').classList.contains('hidden'), snooze = getSnooze(), list = sortedOpenReminders();
-  const cand = list.find(x => x.s.level === 'over' && !bannerDismissed.has(String(x.r.id)) && !(snooze[x.r.id] > todayYMD()));
+  const cand = list.find(x => x.s.level === 'over' && !bannerDismissed.has(String(x.r.id)) && !remXOther(x.r.id) && !(snooze[x.r.id] > todayYMD()));
   const over = list.filter(x => x.s.level === 'over');
-  if (onDash || !over.length) window.remBnWhy = !over.length ? 'keine überfällige Erinnerung' : !onDash ? over.length + ' überfällig – Start nicht sichtbar' : !cand ? over.length + ' überfällig – alle weggeklickt/„Später“ (' + over.map(x => x.r.title + (snooze[x.r.id] ? ' bis ' + snooze[x.r.id] : bannerDismissed.has(String(x.r.id)) ? ' weggeklickt' : '')).join(', ') + ')' : 'zeigt „' + cand.r.title + '“';
+  if (onDash || !over.length) window.remBnWhy = !over.length ? 'keine überfällige Erinnerung' : !onDash ? over.length + ' überfällig – Start nicht sichtbar' : !cand ? over.length + ' überfällig – alle weggeklickt/„Später“ (' + over.map(x => x.r.title + (snooze[x.r.id] ? ' bis ' + snooze[x.r.id] : bannerDismissed.has(String(x.r.id)) ? ' weggeklickt' : remXOther(x.r.id) ? ' auf anderem Gerät weggeklickt' : '')).join(', ') + ')' : 'zeigt „' + cand.r.title + '“';
   if (!onDash || !cand) { hideBanner(); return; }
   const { r, s } = cand, others = list.filter(x => x.r.id !== r.id && x.s.level !== 'ok');
   const overdue = (s.daysLeft != null && s.daysLeft < 0) || (s.kmLeft != null && s.kmLeft < 0);
@@ -340,8 +348,8 @@ function renderRemBanner() {
 }
 function bannerAct(act) {
   const el = $('rem-banner'), id = el.dataset.id, r = remById(id); if (!r) { hideBanner(); return; }
-  if (act === 'close') { bannerDismissed.add(String(id)); hideBanner(); }
-  else if (act === 'later') { const o = getSnooze(); o[id] = ymd(addDays(new Date(), 1)); save(KEY_SNOOZE, o); hideBanner(); renderRemBanner(); }   // bis morgen; zeigt ggf. die nächste fällige
+  if (act === 'close') { bannerDismissed.add(String(id)); hideBanner(); remBnPut('x', id, { d: todayYMD(), dev: remDev() }); }
+  else if (act === 'later') { const o = getSnooze(), d = ymd(addDays(new Date(), 1)); o[id] = d; save(KEY_SNOOZE, o); remBnPut('snz', id, d); hideBanner(); renderRemBanner(); }   // bis morgen; zeigt ggf. die nächste fällige
   else if (act === 'view') { bannerDismissed.add(String(id)); hideBanner(); showView('reminders'); }
   else if (act === 'done') { clearTimeout(bannerTimer); if (isRun(r)) { remRenew(r); hideBanner(); renderRemBanner(); } else openDone(r); }
 }

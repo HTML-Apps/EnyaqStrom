@@ -100,6 +100,7 @@ $('icem-prev').addEventListener('click', () => iceMornCheck(true).then(() => { i
   paint(); cb.addEventListener('change', () => setQuickSetting('iceMornOff', cb.checked ? undefined : true));
   const o = showView; showView = function (name) { const r = o.apply(this, arguments); if (name === 'settings') try { paint(); } catch (e) { } return r; }; }
 
-/* Eis-Rückfrage: kommt die Antwort von einem anderen Gerät, die offene Frage hier sofort ausblenden (src/09 iceAns) */
+/* Eis-Rückfrage + Fälligkeits-Banner (settings.remBn, src/05): kommt die Antwort von einem anderen Gerät, die offene Frage hier sofort ausblenden (src/09 iceAns) */
 (() => { const prev = window.onCloudPrefs; window.onCloudPrefs = function () { const r = prev && prev.apply(this, arguments);
-  try { const el = $('frost-banner'), a = (load(KEY_FROST, {}) || {}).ask; if (el && !el.classList.contains('hidden') && a && !a.done && iceAnsGet(a.day) != null) { localStorage.removeItem(KEY_ICE); renderFrost(); } } catch (e) { } return r; }; })();
+  try { const el = $('frost-banner'), a = (load(KEY_FROST, {}) || {}).ask; if (el && !el.classList.contains('hidden') && a && !a.done && iceAnsGet(a.day) != null) { localStorage.removeItem(KEY_ICE); renderFrost(); } } catch (e) { }
+  try { const rb = $('rem-banner'); if (rb && !rb.classList.contains('hidden')) renderRemBanner(); } catch (e) { } return r; }; })();
