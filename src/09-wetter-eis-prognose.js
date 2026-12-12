@@ -54,6 +54,10 @@ async function wxForecast(l) {
    Reichweite: Netto-Akku ÷ (Ø Verbrauch inkl. Ladeverluste × 0,93); Winter-Abschlag als Faustwert 10 % + 1,5 % je Grad unter 0 (max. 35 %).
    Vorhersage stündlich (Open-Meteo), 1 Stunde zwischengespeichert. × blendet bis zum nächsten Tag aus.
    ===================================================================== */
+/* Antwort auf „War die Scheibe heute früh vereist?“ geräteübergreifend: settings.iceAns = {JJJJ-MM-TT: 1 (ja) | 0 (nein) | 'x' (weggeklickt)}, letzte 60 Tage, in SYNC_SET_KEYS.
+   Nur das Gerät, das antwortet, passt iceK an (iceK ist selbst synchronisiert) – andere Geräte fragen dann nicht mehr. */
+const iceAnsGet = (day) => { const m = getSettings().iceAns; return m && typeof m === 'object' && m[day] != null ? m[day] : null; };
+function iceAnsSet(day, v) { const m = { ...(getSettings().iceAns || {}) }; m[day] = v; const ks = Object.keys(m).sort(); ks.slice(0, Math.max(0, ks.length - 60)).forEach(k => delete m[k]); setQuickSetting('iceAns', m); }
 const KEY_FROST = 'enyaq.frost';                 // { lat, lon, t, day ('JJJJ-MM-TT' = morgen), min } + snooze
 async function frostMin() {
   const l = wxLoc(); if (!l) return null;
@@ -75,6 +79,9 @@ async function renderFrost() {
     try { const l = iceLoc(); if (l) { const r = iceEval(await iceHourly(l, st), todayYMD(), st), c = load(KEY_FROST, {}) || {}; c.askChk = todayYMD();
       if (r && (r.lvl >= 1 || r.minTg <= 2)) c.ask = { day: r.day, lvl: r.lvl, tg: Math.round(r.minTg * 10) / 10, now: true }; save(KEY_FROST, c); if (c.ask && c.ask.day === todayYMD()) return renderFrost(); } } catch (e) { }
   }
+  if (h >= 5 && h < 12 && ask && ask.day === todayYMD() && !ask.done && iceAnsGet(ask.day) != null) {   // auf einem anderen Gerät schon beantwortet/weggeklickt
+    const c = load(KEY_FROST, {}) || {}; if (c.ask) { c.ask.done = true; const v = iceAnsGet(ask.day); if (v !== 'x') c.ask.ans = v === 1; save(KEY_FROST, c); } el.classList.add('hidden'); return;
+  }
   if (h >= 5 && h < 12 && ask && ask.day === todayYMD() && !ask.done) {
     $('frost-h').textContent = 'War die Scheibe heute früh vereist?';
     $('frost-t').innerHTML = `<span class="block">${ask.now ? 'Laut Wetterdaten der Nacht' : 'Prognose gestern'}: ${ICE_LVL[ask.lvl]}${Number.isFinite(ask.tg) ? ' (Scheibe ≈ ' + fmt(Math.round(ask.tg) || 0, 0).replace('-', '−') + ' °C)' : ''}. Deine Antwort macht die Warnung genauer.</span><span class="mt-1.5 flex gap-2"><button type="button" data-ice="1" class="rounded-lg bg-sky-600 px-3 py-1 text-xs font-semibold text-white">Ja, vereist</button><button type="button" data-ice="0" class="rounded-lg bg-black/10 dark:bg-white/10 px-3 py-1 text-xs font-semibold">Nein, frei</button></span>`;
@@ -85,13 +92,14 @@ async function renderFrost() {
   let ice = null; try { ice = await iceRisk(true); } catch (e) { }   // auch vor Sa/So merken – die Rückfrage hilft der Kalibrierung, egal ob eine Benachrichtigung kam
   if (ice) { const c = load(KEY_FROST, {}) || {}; if (!c.ask || c.ask.day !== ice.day || !c.ask.done) { c.ask = ice.lvl >= 1 || ice.minTg <= 2 ? { day: ice.day, lvl: ice.lvl, tg: Math.round(ice.minTg * 10) / 10 } : null; save(KEY_FROST, c); } }
 }
-$('frost-x').addEventListener('click', () => { const c = load(KEY_FROST, {}) || {}; if (c.ask && c.ask.day === todayYMD() && new Date().getHours() < 12) c.ask.done = true; else c.snooze = todayYMD(); save(KEY_FROST, c); $('frost-banner').classList.add('hidden'); });
+$('frost-x').addEventListener('click', () => { const c = load(KEY_FROST, {}) || {}; if (c.ask && c.ask.day === todayYMD() && new Date().getHours() < 12) { c.ask.done = true; if (iceAnsGet(c.ask.day) == null) iceAnsSet(c.ask.day, 'x'); } else c.snooze = todayYMD(); save(KEY_FROST, c); $('frost-banner').classList.add('hidden'); });
 $('frost-banner').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ice]'); if (!b) return; const c = load(KEY_FROST, {}) || {}, a = c.ask; if (!a) return;
   const yes = b.dataset.ice === '1', st = iceSet(); let k = st.k;
+  if (a.day && iceAnsGet(a.day) != null && iceAnsGet(a.day) !== 'x') { a.done = true; save(KEY_FROST, c); $('frost-banner').classList.add('hidden'); return; }   // schon auf einem anderen Gerät beantwortet → nicht doppelt lernen
   if (yes && a.lvl === 0) k *= 1.12; else if (yes && a.lvl === 1) k *= 1.05; else if (!yes && a.lvl === 2) k *= 0.9; else if (!yes && a.lvl === 1) k *= 0.95;
   k = Math.round(Math.max(0.5, Math.min(1.8, k)) * 100) / 100; if (k !== st.k) setQuickSetting('iceK', k);
-  a.done = true; a.ans = yes; save(KEY_FROST, c); localStorage.removeItem(KEY_ICE);
+  a.done = true; a.ans = yes; save(KEY_FROST, c); localStorage.removeItem(KEY_ICE); iceAnsSet(a.day || todayYMD(), yes ? 1 : 0);
   $('frost-h').textContent = 'Danke!'; $('frost-t').textContent = k !== st.k ? 'Die Eis-Warnung ist jetzt ' + (k > st.k ? 'etwas empfindlicher' : 'etwas zurückhaltender') + '.' : 'Passt – die Warnung bleibt, wie sie ist.';
   setTimeout(() => $('frost-banner').classList.add('hidden'), 2500);
 });
