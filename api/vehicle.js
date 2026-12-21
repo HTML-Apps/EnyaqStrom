@@ -11,8 +11,16 @@ import { fsSetStrings, seal } from '../lib/fs.js';
 
 const cache = new Map();
 
+const CORS_ORIGINS = ['https://feed-omega-nine.vercel.app'];   // Feed-App (HTML-Apps/Feed) darf den Fahrzeugstatus lesen (nur GET)
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  const origin = req.headers.origin;
+  if (origin && CORS_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET'); res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Nur GET oder POST erlaubt' });
 
   const user = await verifyUser(req);
