@@ -8,7 +8,14 @@
    Datei-Name 36c: läuft vor src/37 (Reihenfolge/Verschieben), damit die Karte dort mitsortiert wird.
    ===================================================================== */
 const SOC_BIN = 5, SOC_NB = 100 / SOC_BIN, SOC_MINCOV = 12;
-const socMode = () => (load('enyaq.socMode', 'kwh') === 'km' ? 'km' : 'kwh');
+const socMode = () => (load('enyaq.socMode', 'km') === 'kwh' ? 'kwh' : 'km');
+/** Rechnet die MyŠkoda-App die kWh einer Fahrt nur aus dem Ladestand (Δ% × Akku)? Dann ist kWh je % überall gleich und sagt nichts.
+   Erkennung: Fahrten mit ≥ 5 %-Punkten, kWh/Δ% schwankt um weniger als 6 % (Variationskoeffizient). Echte Messwerte streuen deutlich mehr. */
+function socKwhDerived(trips) {
+  const r = trips.filter(t => t.soc0 - t.soc1 >= 5).map(t => t.kwh / (t.soc0 - t.soc1)); if (r.length < 8) return false;
+  const m = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / r.length);
+  return m > 0 && sd / m < 0.06;
+}
 function socTrips() {
   return getTrips().filter(t => Number.isFinite(t.soc0) && Number.isFinite(t.soc1) && t.soc0 > t.soc1 && !(t.pcs > 0)
     && (t.km || 0) >= 0.5 && t.kwh > 0 && t.soc0 - t.soc1 <= 60);
@@ -44,14 +51,14 @@ function socFit(trips, val) {
 }
 function socCard() {
   const trips = socTrips(); if (trips.length < 8) return '';
-  const mode = socMode(), F = socFit(trips, mode === 'km' ? (t => t.km) : (t => t.kwh));
+  const derived = socKwhDerived(trips), mode = derived ? 'km' : socMode(), F = socFit(trips, mode === 'km' ? (t => t.km) : (t => t.kwh));
   const desk = (($('trends') || {}).clientWidth || 0) >= 600, unit = mode === 'km' ? 'km/%' : 'kWh/%', dg = mode === 'km' ? 1 : 2;
   const ok = F.cov.map(c => c >= SOC_MINCOV);
   // auffälligster Bereich = größte Abweichung nach unten (nur mit genug Daten)
   let worst = -1; F.x.forEach((v, b) => { if (ok[b] && (worst < 0 || v < F.x[worst])) worst = b; });
   const dev = (b) => F.avg ? (F.x[b] / F.avg - 1) * 100 : 0, lbl = (b) => (b * SOC_BIN) + '–' + ((b + 1) * SOC_BIN) + ' %';
   const b55 = 55 / SOC_BIN;
-  const tog = `<div class="ml-auto flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5" role="tablist">${[['kwh', 'kWh'], ['km', 'km']].map(([k, n]) => `<button type="button" role="tab" data-socm="${k}" aria-selected="${k === mode}" class="whitespace-nowrap rounded-[10px] px-2.5 py-1 text-xs font-semibold ${k === mode ? 'bg-emerald-500 text-emerald-950' : 'text-slate-500 dark:text-slate-400'}">${n} je %</button>`).join('')}</div>`;
+  const tog = derived ? '' : `<div class="ml-auto flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5" role="tablist">${[['kwh', 'kWh'], ['km', 'km']].map(([k, n]) => `<button type="button" role="tab" data-socm="${k}" aria-selected="${k === mode}" class="whitespace-nowrap rounded-[10px] px-2.5 py-1 text-xs font-semibold ${k === mode ? 'bg-emerald-500 text-emerald-950' : 'text-slate-500 dark:text-slate-400'}">${n} je %</button>`).join('')}</div>`;
   const head = `<div class="flex items-center gap-2"><p class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><span aria-hidden="true">🔋</span>Akku-Anzeige</p><span class="text-[11px] text-slate-500 dark:text-slate-400">${F.n} Fahrten</span>${tog}</div>`;
   const kpi = (l, v, s, cls) => `<div class="min-w-0 rounded-2xl bg-slate-100 dark:bg-slate-800/70 px-3 ${desk ? 'py-1.5 flex items-baseline gap-2' : 'py-1.5'}"><p class="${desk ? 'w-[86px] shrink-0 ' : ''}text-[10.5px] text-slate-500 dark:text-slate-400">${l}</p><p class="truncate font-barlow text-xl font-bold leading-tight tabular-nums">${v}</p><p class="truncate text-[10.5px] ${cls || 'text-slate-500 dark:text-slate-400'}${desk ? ' ml-auto' : ''}">${s}</p></div>`;
   const devTxt = (b) => { const d = dev(b); return (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 0) + ' % zum Ø'; };
@@ -69,7 +76,7 @@ function socCard() {
   const avgLine = `<div class="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-400/70" style="bottom:${(F.avg / mx * 100).toFixed(1)}%"></div>`;
   const labels = Array.from({ length: SOC_NB }, (_, b) => `<span class="flex-1 text-center">${b % 4 === 0 ? b * SOC_BIN : ''}</span>`).join('') ;
   const chart = `<div style="height:${chartH}px" class="relative flex items-end gap-[2px]">${avgLine}${bars}</div><div class="mt-1 flex gap-[2px] text-[9.5px] text-slate-500 dark:text-slate-400">${labels}</div>`;
-  const legend = 'Balken = ' + unit + ' je 5-%-Bereich (Akku-Anzeige) · gestrichelt = Ø · niedriger = Anzeige fällt dort schneller' + (mode === 'km' ? ' · km hängt auch vom Wetter ab' : '');
+  const legend = 'Balken = ' + unit + ' je 5-%-Bereich (Akku-Anzeige) · gestrichelt = Ø · niedriger = Anzeige fällt dort schneller' + (mode === 'km' ? ' · km hängt auch vom Wetter ab' : '') + (derived ? ' · kWh je % nicht auswertbar: die MyŠkoda-App rechnet die kWh einer Fahrt aus dem Ladestand' : '');
   const body = desk
     ? `<div class="mt-3 grid grid-cols-[300px_1fr] gap-4"><div class="flex flex-col gap-1.5">${k1}${k2}${k3}</div><div class="min-w-0 flex flex-col">${chart}<p class="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">${legend}</p></div></div>`
     : `<div class="mt-3 grid grid-cols-3 gap-2">${k1}${k2}${k3}</div><div class="mt-2.5" title="${esc(legend)}">${chart}</div>`;
