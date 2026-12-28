@@ -285,7 +285,7 @@ function renderTrends() {
   const effM = {}; (() => { const rs = getReadings(), acc = {}; try { tcSegments().forEach(x => { const d = new Date(rs[x.i].date), k = d.getFullYear() + '-' + d.getMonth(), o = acc[k] = acc[k] || { km: 0, bat: 0 }; o.km += x.km; o.bat += x.bat; }); } catch (e) { }
     Object.keys(acc).forEach(k => { if (acc[k].km >= 30) effM[k] = acc[k].bat / acc[k].km * 100; }); })();
   box.innerHTML = defs.map(d => {
-    const vals = months.map(mo => ({ ...mo, v: d.val(mo.y, mo.m) })), done = vals.filter(x => !x.cur && x.v > 0);
+    const vals = months.map(mo => ({ ...mo, v: d.val(mo.y, mo.m) })), done = vals.filter(x => !x.cur && x.v > 0 && !(d.key === 'km' && kmBuyPartial(x.y, x.m)));   // angebrochener Kaufmonat zählt nicht im Ø
     const last = vals[vals.length - 2], avg = done.length ? done.reduce((a, x) => a + x.v, 0) / done.length : 0;
     const max0 = Math.max(...vals.map(x => x.v), avg, 1), pos = vals.filter(x => x.v > 0).map(x => x.v), lo = d.base && pos.length ? Math.max(0, Math.floor(Math.min(...pos) * 0.8)) : 0, max = (max0 - lo) * 1.12;   // Platz für die Werte über den Balken
     const ch = avg > 0 && last.v > 0 ? (last.v - avg) / avg * 100 : null, hp = (v) => v > 0 ? Math.max(0, (v - lo) / (max || 1) * 100) : 0;

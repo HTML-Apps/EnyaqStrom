@@ -178,7 +178,13 @@ $('trips-banner-x').addEventListener('click', () => { const n = new Date(), k = 
 $('report-banner').addEventListener('click', () => { const p = prevMonthOf(); reportYM = { y: p.getFullYear(), m: p.getMonth() }; showView('report'); });
 
 /** km, die im Monat gefahren wurden: km-Stand am Monatsende (höchstens heute) minus am Monatsanfang aus dem gemeinsamen km-Verlauf (src/05 odoAt). */
-function kmDrivenIn(y, m) { return rangeKm(new Date(y, m, 1).getTime(), new Date(y, m + 1, 1).getTime()); }
+/** km eines Monats – erst ab dem Kauftag (km-Stände davor, z. B. Überführung oder ein Eintrag vor dem Kauf, zählen nicht; vorher entstand so ein Juni mit 27 km) */
+function kmDrivenIn(y, m) {
+  const b = Date.parse(purchaseDay() + 'T00:00:00'), s = Math.max(new Date(y, m, 1).getTime(), Number.isFinite(b) ? b : 0), e = new Date(y, m + 1, 1).getTime();
+  return e > s ? rangeKm(s, e) : null;
+}
+/** Kaufmonat nur angebrochen (Kauf nach dem 7.)? Dann zählt er nicht in Durchschnitte. */
+function kmBuyPartial(y, m) { const d = purchaseDay(); return +d.slice(0, 4) === y && +d.slice(5, 7) - 1 === m && +d.slice(8, 10) > 7; }
 /** Gesamtkosten eines Monats: Laden (alle Orte) + Kosten − Einnahmen. */
 function costTotals(y, m) {
   const laden = monthReport(y, m, 'all').cost, cs = costsIn(y, m);
