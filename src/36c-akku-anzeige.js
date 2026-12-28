@@ -16,6 +16,10 @@ function socKwhDerived(trips) {
   const m = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / r.length);
   return m > 0 && sd / m < 0.06;
 }
+/* Filter (Sommer = Apr–Sep, Winter = Okt–Mär, nach Startdatum der Fahrt): gleiche Delle in allen Gruppen → liegt an der Anzeige, nicht an der Art der Fahrt (je Gerät `enyaq.socFlt`) */
+const SOC_FLT = [['all', 'Alle', () => true], ['short', '<30 km', t => t.km < 30], ['long', '≥30 km', t => t.km >= 30],
+  ['sum', 'Sommer', t => { const m = new Date(t.s).getMonth(); return m >= 3 && m <= 8; }], ['win', 'Winter', t => { const m = new Date(t.s).getMonth(); return !(m >= 3 && m <= 8); }]];
+const socFlt = () => { const k = load('enyaq.socFlt', 'all'); return SOC_FLT.find(f => f[0] === k) || SOC_FLT[0]; };
 function socTrips() {
   return getTrips().filter(t => Number.isFinite(t.soc0) && Number.isFinite(t.soc1) && t.soc0 > t.soc1 && !(t.pcs > 0)
     && (t.km || 0) >= 0.5 && t.kwh > 0 && t.soc0 - t.soc1 <= 60);
@@ -50,8 +54,12 @@ function socFit(trips, val) {
   return { x, cov, avg, n: trips.length };
 }
 function socCard() {
-  const trips = socTrips(); if (trips.length < 8) return '';
-  const derived = socKwhDerived(trips), mode = derived ? 'km' : socMode(), F = socFit(trips, mode === 'km' ? (t => t.km) : (t => t.kwh));
+  const all = socTrips(); if (all.length < 8) return '';
+  const flt = socFlt(), trips = all.filter(flt[2]);
+  const chips = `<div class="mt-2 flex gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Fahrten filtern">${SOC_FLT.map(([k, n, f]) => { const c = k === 'all' ? all.length : all.filter(f).length, on = k === flt[0];
+    return `<button type="button" role="tab" data-socf="${k}" aria-selected="${on}" title="${c} Fahrten" class="shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold ${on ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${n}${on ? ` <span class="opacity-60">${c}</span>` : ''}</button>`; }).join('')}</div>`;
+  if (trips.length < 8) return `<article data-tkey="soc" class="snap-center snap-always shrink-0 w-full rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm p-4" aria-label="Akku-Anzeige"><p class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><span aria-hidden="true">🔋</span>Akku-Anzeige</p>${chips}<p class="mt-6 text-sm text-slate-500 dark:text-slate-400">Zu wenige Fahrten in dieser Gruppe (mindestens 8).</p></article>`;
+  const derived = socKwhDerived(all), mode = derived ? 'km' : socMode(), F = socFit(trips, mode === 'km' ? (t => t.km) : (t => t.kwh));
   const desk = (($('trends') || {}).clientWidth || 0) >= 600, unit = mode === 'km' ? 'km/%' : 'kWh/%', dg = mode === 'km' ? 1 : 2;
   const ok = F.cov.map(c => c >= SOC_MINCOV);
   // auffälligster Bereich = größte Abweichung nach unten (nur mit genug Daten)
@@ -59,7 +67,7 @@ function socCard() {
   const dev = (b) => F.avg ? (F.x[b] / F.avg - 1) * 100 : 0, lbl = (b) => (b * SOC_BIN) + '–' + ((b + 1) * SOC_BIN) + ' %';
   const b55 = 55 / SOC_BIN;
   const tog = derived ? '' : `<div class="ml-auto flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5" role="tablist">${[['kwh', 'kWh'], ['km', 'km']].map(([k, n]) => `<button type="button" role="tab" data-socm="${k}" aria-selected="${k === mode}" class="whitespace-nowrap rounded-[10px] px-2.5 py-1 text-xs font-semibold ${k === mode ? 'bg-emerald-500 text-emerald-950' : 'text-slate-500 dark:text-slate-400'}">${n} je %</button>`).join('')}</div>`;
-  const head = `<div class="flex items-center gap-2"><p class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><span aria-hidden="true">🔋</span>Akku-Anzeige</p><span class="text-[11px] text-slate-500 dark:text-slate-400">${F.n} Fahrten</span>${tog}</div>`;
+  const head = `<div class="flex items-center gap-2"><p class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><span aria-hidden="true">🔋</span>Akku-Anzeige</p><span class="text-[11px] text-slate-500 dark:text-slate-400">${F.n} Fahrten</span>${tog}</div>${chips}`;
   const kpi = (l, v, s, cls) => `<div class="min-w-0 rounded-2xl bg-slate-100 dark:bg-slate-800/70 px-3 ${desk ? 'py-1.5 flex items-baseline gap-2' : 'py-1.5'}"><p class="${desk ? 'w-[86px] shrink-0 ' : ''}text-[10.5px] text-slate-500 dark:text-slate-400">${l}</p><p class="truncate font-barlow text-xl font-bold leading-tight tabular-nums">${v}</p><p class="truncate text-[10.5px] ${cls || 'text-slate-500 dark:text-slate-400'}${desk ? ' ml-auto' : ''}">${s}</p></div>`;
   const devTxt = (b) => { const d = dev(b); return (d >= 0 ? '+' : '−') + fmt(Math.abs(d), 0) + ' % zum Ø'; };
   const devCls = (b) => dev(b) <= -8 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400';
@@ -91,5 +99,7 @@ function socCard() {
   };
 }
 function socRedraw() { const old = $('trends').querySelector('[data-tkey="soc"]'); if (!old) return; const t = document.createElement('div'); t.innerHTML = socCard(); if (t.firstElementChild) old.replaceWith(t.firstElementChild); }
-$('trends').addEventListener('click', (e) => { const b = e.target.closest('[data-socm]'); if (!b) return; e.stopPropagation(); save('enyaq.socMode', b.dataset.socm); socRedraw(); });
+$('trends').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-socf]'); if (f) { e.stopPropagation(); save('enyaq.socFlt', f.dataset.socf); socRedraw(); return; }
+  const b = e.target.closest('[data-socm]'); if (!b) return; e.stopPropagation(); save('enyaq.socMode', b.dataset.socm); socRedraw(); });
 try { matchMedia('(min-width: 1280px)').addEventListener('change', socRedraw); } catch (e) { }
