@@ -1,6 +1,6 @@
 /* =====================================================================
    Ladezeit-Rechner (Variante C): Bottom-Sheet bis ¾ der Höhe, Start dahinter leicht abgedunkelt sichtbar.
-   Zwei Drehräder Jetzt → Ziel (Start vom Auto, Ziel = Ladelimit vom Auto, sonst 80 %), Ladeart 6,5 / 7 / 11 kW (Standard nach Saison-Check: Winter 6,5, Sommer 7; Wirkungsgrad aus chargeEfficiency) / DC 50 / DC 150 (eigene neueste Ladekurve über rtChargeMin, sonst grobe Profil-Kurve).
+   Zwei Drehräder Jetzt → Ziel (Start vom Auto, Ziel = Ladelimit vom Auto, sonst 80 %), Ladeart 6,5 / 7 / 11 kW (Standard nach Außentemperatur: unter 2 °C 6,5, sonst 7 – ohne Temperatur nach Saison-Check; Wirkungsgrad aus chargeEfficiency) / DC 50 / DC 150 (eigene neueste Ladekurve über rtChargeMin, sonst grobe Profil-Kurve).
    Aufruf: Icon „Ladezeit“ in der Start-Leiste (src/39), Kurzbefehl am App-Symbol (manifest → /?go=ladezeit), Schnellmenü-Suche.
    ===================================================================== */
 const LZ_H = 56;                                                              // Zeilenhöhe der Drehräder
@@ -22,7 +22,15 @@ function lzSeason() {
   const fin = (m) => { try { const w = ckState(m); if (w.fresh || ckDoneN(m, w) < SEASON_CK[m].items.length) return null; return Object.values(w.d || {}).sort().pop() || w.at || '0'; } catch (e) { return null; } };
   const wi = fin('win'), su = fin('sum'); return wi && (!su || wi >= su) ? 'win' : su ? 'sum' : '';
 }
-const lzDefAc = () => lzSeason() === 'win' ? 'ac65' : 'ac7';
+/* Außentemperatur jetzt (Wetter-Standort): btOutside-Wert (≤ 1 h), sonst Stundenwert aus der zwischengespeicherten Eis-Vorhersage; null = unbekannt */
+const LZ_COLD = 2;                                                              // unter 2 °C zieht der Enyaq an der Wallbox nur ≈ 6,5 kW
+function lzTemp() {
+  if (btOut.v != null && Date.now() - btOut.t < 3600e3) return btOut.v;
+  try { const c = load(KEY_ICE + 'H', null), H = c && c.H; if (H && H.time && Date.now() - c.t < 6 * 3600e3) { const d = new Date(), k = wxIso(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':00', i = H.time.indexOf(k), v = i >= 0 ? Number(H.temperature_2m[i]) : NaN; if (Number.isFinite(v)) return v; } } catch (e) { }
+  return null;
+}
+const lzDefAc = () => { const t = lzTemp(); return t != null ? (t < LZ_COLD ? 'ac65' : 'ac7') : lzSeason() === 'win' ? 'ac65' : 'ac7'; };
+let lzHand = false;                                                             // Ladeart in diesem Fenster selbst angetippt → nicht mehr automatisch umstellen
 
 function lzEnsure() {
   if ($('lz-ov')) return;
@@ -47,7 +55,7 @@ function lzEnsure() {
   document.body.appendChild(ov);
   const st = document.createElement('style'); st.textContent = '.lz-wheel::-webkit-scrollbar{display:none}'; document.head.appendChild(st);
   $('lz-bd').addEventListener('click', () => lzClose()); $('lz-x').addEventListener('click', () => lzClose());
-  $('lz-modes').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (!b) return; lzMode = b.dataset.lzm; try { localStorage.setItem('enyaq.lzMode', LZ_AC[lzMode] && lzMode !== 'ac11' ? '' : lzMode); } catch (er) { } lzRender(); });   // 6,5/7 werden nicht gemerkt: jedes Mal nach Saison
+  $('lz-modes').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (!b) return; lzMode = b.dataset.lzm; lzHand = true; try { localStorage.setItem('enyaq.lzMode', LZ_AC[lzMode] && lzMode !== 'ac11' ? '' : lzMode); } catch (er) { } lzRender(); });   // 6,5/7 werden nicht gemerkt: jedes Mal nach Saison
   $('lz-cmp').addEventListener('click', (e) => { const b = e.target.closest('[data-lzm]'); if (b) { lzMode = b.dataset.lzm; lzRender(); } });
   ['lz-a', 'lz-b'].forEach(id => {
     const w = $(id); let raf = 0;
@@ -83,7 +91,8 @@ function lzRender() {
   $('lz-cmp').innerHTML = [lzDefAc(), 'dc150', 'dc50', 'ac11'].filter(k => k !== lzMode).slice(0, 2).map(k => ms.find(m => m[0] === k)).map(([k, t]) => { const c = lzCalc(k, lzA, lzB);
     return `<button type="button" data-lzm="${k}" class="rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 px-3 py-2.5 text-left active:scale-[0.98] transition"><div class="text-[10.5px] text-slate-500 dark:text-slate-400">${LZ_AC[k] ? (k === 'ac11' ? 'AC ' : 'Zuhause ') + t : t + (getLab().curves.length ? ' (Ladekurve)' : '')}</div><div class="text-[15px] font-bold tabular-nums">${c ? '≈ ' + lzDur(c.min) : '–'}</div></button>`; }).join('');
   const dc = getLab().curves.some(c => c.kwh > 0 && c.s1 > c.s0);
-  const sea = lzSeason(), seaTxt = sea === 'win' ? '❄️ Winter-Check erledigt → Standard 6,5 kW. ' : sea === 'sum' ? '☀️ Sommer-Check erledigt → Standard 7 kW. ' : 'Standard 7 kW (bis der Winter-Check abgehakt ist). ';
+  const tp = lzTemp(), sea = lzSeason(), seaTxt = tp != null ? (tp < LZ_COLD ? '❄️ Außen ' + fmt(tp, 1) + ' °C (unter 2 °C) → Standard 6,5 kW. ' : '🌡️ Außen ' + fmt(tp, 1) + ' °C (ab 2 °C) → Standard 7 kW. ')
+    : sea === 'win' ? '❄️ Winter-Check erledigt → Standard 6,5 kW. ' : sea === 'sum' ? '☀️ Sommer-Check erledigt → Standard 7 kW. ' : 'Standard 7 kW (bis der Winter-Check abgehakt ist). ';
   $('lz-note').textContent = LZ_AC[lzMode] ? seaTxt + (lzMode === 'ac11' ? '11 kW z. B. an einer öffentlichen AC-Säule (ohne Preis). ' : 'Kosten mit deinem Strompreis. ') + 'Inkl. Ladeverlust.'
     : (dc ? 'DC aus deiner neuesten Ladekurve, begrenzt durch die Säule. Bei kaltem Akku deutlich länger.' : 'DC grob aus der Höchstleistung des Fahrzeugs – mit eigener Ladekurve (Berichte › Akku) genauer.') + (lzDcPrice() ? ' Kosten mit deinem günstigsten DC-Preis.' : '');
 }
@@ -97,11 +106,12 @@ function lzSrcText() {
 }
 function lzFromCar() { const d = lzCar(); if (d && d.soc != null) lzA = Math.round(d.soc); if (d && Number(d.targetSoc) > 0) lzB = Math.round(d.targetSoc); if (lzB <= lzA) lzB = Math.min(100, Math.max(80, lzA + 5)); }
 function lzOpen() {
-  lzEnsure(); lzTouched = false; lzMode = ''; try { lzMode = localStorage.getItem('enyaq.lzMode') || ''; } catch (e) { } if (!['ac11', 'dc50', 'dc150'].includes(lzMode)) lzMode = lzDefAc();
+  lzEnsure(); lzTouched = false; lzHand = false; lzMode = ''; try { lzMode = localStorage.getItem('enyaq.lzMode') || ''; } catch (e) { } if (!['ac11', 'dc50', 'dc150'].includes(lzMode)) lzMode = lzDefAc();
   lzFromCar(); const ov = $('lz-ov'), sh = $('lz-sheet'), bd = $('lz-bd');
   ov.classList.remove('hidden'); lzRender(); lzSrcText();
   requestAnimationFrame(() => { lzSetWheels(); requestAnimationFrame(() => { sh.classList.remove('translate-y-full'); bd.classList.remove('opacity-0'); }); });
   try { history.pushState({ lz: 1 }, ''); } catch (e) { }
+  if (lzTemp() == null || Date.now() - btOut.t > 15 * 60000) btOutside().then(() => { if (!lzHand && (lzMode === 'ac65' || lzMode === 'ac7') && !$('lz-ov').classList.contains('hidden')) { lzMode = lzDefAc(); lzRender(); } }).catch(() => { });
   if (apiEnabled()) wxoSoc().then(() => { if (!lzTouched && !$('lz-ov').classList.contains('hidden')) { lzFromCar(); lzSetWheels(); lzRender(); } lzSrcText(); }).catch(() => { });
 }
 function lzClose(fromPop) {
